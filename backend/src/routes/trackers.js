@@ -6,6 +6,8 @@ const { uploadImage } = require("../lib/imageFiles");
 const { authenticate, requireAdmin } = require("../middleware/auth");
 
 router.get("/", authenticate, requireAdmin, trackers.listTrackers);
+router.get("/base-url", authenticate, requireAdmin, trackers.getBaseUrl);
+router.put("/base-url", authenticate, requireAdmin, trackers.updateBaseUrl);
 router.post("/", authenticate, requireAdmin, uploadImage, trackers.createTracker);
 router.get("/:id/file", authenticate, requireAdmin, trackers.serveTrackerFile);
 router.get("/:id/hits", authenticate, requireAdmin, trackers.listHits);

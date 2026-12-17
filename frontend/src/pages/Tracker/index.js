@@ -40,25 +40,31 @@ export default function TrackerList() {
   const { message } = AntApp.useApp();
   const navigate = useNavigate();
   const [form] = Form.useForm();
+  const [baseForm] = Form.useForm();
   const messageRef = useRef(message);
   messageRef.current = message;
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingBase, setSavingBase] = useState(false);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
 
   const loadImages = useCallback(async () => {
     setLoading(true);
     try {
-      const { data } = await api.get("/trackers");
+      const [{ data }, { data: settings }] = await Promise.all([
+        api.get("/trackers"),
+        api.get("/trackers/base-url"),
+      ]);
       setRows(data);
+      baseForm.setFieldsValue({ baseUrl: settings.baseUrl });
     } catch (error) {
       messageRef.current.error(errorMessage(error, "Could not load trackers"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [baseForm]);
 
   useEffect(() => {
     loadImages();
@@ -82,6 +88,22 @@ export default function TrackerList() {
     setOpen(true);
   };
 
+  const saveBaseUrl = async (values) => {
+    setSavingBase(true);
+    try {
+      const { data } = await api.put("/trackers/base-url", {
+        baseUrl: values.baseUrl.trim(),
+      });
+      baseForm.setFieldsValue({ baseUrl: data.baseUrl });
+      message.success("Base URL updated");
+      await loadImages();
+    } catch (error) {
+      message.error(errorMessage(error, "Could not update base URL"));
+    } finally {
+      setSavingBase(false);
+    }
+  };
+
   const saveImage = async (values) => {
     const body = new FormData();
     body.append("tag", values.tag.trim());
@@ -102,7 +124,10 @@ export default function TrackerList() {
       await loadImages();
     } catch (error) {
       message.error(
-        errorMessage(error, editing ? "Could not update tracker" : "Could not add tracker"),
+        errorMessage(
+          error,
+          editing ? "Could not update tracker" : "Could not add tracker",
+        ),
       );
     } finally {
       setSaving(false);
@@ -140,7 +165,11 @@ export default function TrackerList() {
       title: "URL",
       render: (_, row) =>
         row.image ? (
-          <Text copyable={{ text: row.image.url }} ellipsis style={{ maxWidth: 280 }}>
+          <Text
+            copyable={{ text: row.image.url }}
+            ellipsis
+            style={{ maxWidth: 280 }}
+          >
             {row.image.url}
           </Text>
         ) : (
@@ -184,6 +213,55 @@ export default function TrackerList() {
           Add tracker
         </Button>
       </Flex>
+      <Form
+        form={baseForm}
+        layout="vertical"
+        requiredMark={false}
+        onFinish={saveBaseUrl}
+        style={{ marginBottom: 16 }}
+      >
+        <Flex gap="small" align="flex-start">
+          <Form.Item
+            name="baseUrl"
+            label="Base URL"
+            style={{ flex: 1, marginBottom: 0 }}
+            extra="Used for every tracking image. The public URL is this value plus /media/…"
+            rules={[
+              {
+                required: true,
+                whitespace: true,
+                message: "Base URL is required",
+              },
+              {
+                validator: (_, value) => {
+                  const raw = typeof value === "string" ? value.trim() : "";
+                  if (!raw) {
+                    return Promise.resolve();
+                  }
+                  try {
+                    const url = new URL(raw);
+                    if (url.protocol !== "http:" && url.protocol !== "https:") {
+                      return Promise.reject(
+                        new Error("Use http:// or https://"),
+                      );
+                    }
+                  } catch {
+                    return Promise.reject(new Error("Base URL is invalid"));
+                  }
+                  return Promise.resolve();
+                },
+              },
+            ]}
+          >
+            <Input autoComplete="off" placeholder="https://example.com" />
+          </Form.Item>
+          <Form.Item label=" " colon={false} style={{ marginBottom: 0 }}>
+            <Button htmlType="submit" loading={savingBase}>
+              Save
+            </Button>
+          </Form.Item>
+        </Flex>
+      </Form>
       <Table
         rowKey="_id"
         loading={loading}
@@ -200,7 +278,12 @@ export default function TrackerList() {
         onCancel={close}
         destroyOnHidden
       >
-        <Form form={form} layout="vertical" requiredMark={false} onFinish={saveImage}>
+        <Form
+          form={form}
+          layout="vertical"
+          requiredMark={false}
+          onFinish={saveImage}
+        >
           <Form.Item
             name="tag"
             label="Tag"
@@ -219,7 +302,9 @@ export default function TrackerList() {
                 ? `Current file: ${editing.image.originalName}. Leave empty to keep it.`
                 : "JPEG, PNG, GIF, or WebP. 5MB max."
             }
-            rules={editing ? [] : [{ required: true, message: "Image is required" }]}
+            rules={
+              editing ? [] : [{ required: true, message: "Image is required" }]
+            }
           >
             <ImageFile />
           </Form.Item>

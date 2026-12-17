@@ -2,9 +2,11 @@ const path = require("path");
 const { UAParser } = require("ua-parser-js");
 const Tracker = require("../models/Tracker");
 const TrackerHit = require("../models/TrackerHit");
+const Setting = require("../models/Setting");
 const { uploadDir, removeStored, imageFromFile } = require("../lib/imageFiles");
 
 const HIT_PAGE_SIZE = 20;
+const TRACKER_BASE_URL = "trackerBaseUrl";
 
 function readTag(body = {}) {
   return typeof body.tag === "string" ? body.tag.trim() : "";
@@ -20,21 +22,81 @@ function validateTag(tag) {
   return "";
 }
 
-function mediaUrl(req, id) {
+function publicOrigin(req) {
   const configured = process.env.PUBLIC_BASE_URL;
   if (configured) {
-    return `${configured.replace(/\/$/, "")}/media/${id}`;
+    return configured.replace(/\/$/, "");
   }
-  return `${req.protocol}://${req.get("host")}/media/${id}`;
+  return `${req.protocol}://${req.get("host")}`;
 }
 
-function present(tracker, req, hitCount = 0) {
+function resolveBaseUrl(value, req) {
+  const raw = typeof value === "string" ? value.trim() : "";
+  if (!raw) {
+    return { value: publicOrigin(req) };
+  }
+  if (raw.length > 300) {
+    return { error: "Base URL is too long" };
+  }
+
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    return { error: "Base URL is invalid" };
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    return { error: "Base URL must start with http:// or https://" };
+  }
+  if (url.username || url.password || url.search || url.hash) {
+    return { error: "Base URL must be an origin without a query or hash" };
+  }
+
+  const pathname = url.pathname.replace(/\/$/, "");
+  return { value: `${url.origin}${pathname}` };
+}
+
+async function readStoredBaseUrl() {
+  const doc = await Setting.findOne({ key: TRACKER_BASE_URL });
+  return typeof doc?.value === "string" ? doc.value.trim() : "";
+}
+
+async function writeStoredBaseUrl(value) {
+  await Setting.findOneAndUpdate(
+    { key: TRACKER_BASE_URL },
+    { value },
+    { upsert: true },
+  );
+}
+
+async function sharedBaseUrl(req) {
+  const stored = await readStoredBaseUrl();
+  if (stored) {
+    return stored.replace(/\/$/, "");
+  }
+
+  const legacy = await Tracker.collection.findOne(
+    { baseUrl: { $type: "string", $ne: "" } },
+    { projection: { baseUrl: 1 } },
+  );
+  const legacyUrl = typeof legacy?.baseUrl === "string" ? legacy.baseUrl.trim() : "";
+  if (legacyUrl) {
+    const normalized = legacyUrl.replace(/\/$/, "");
+    await writeStoredBaseUrl(normalized);
+    await Tracker.collection.updateMany({}, { $unset: { baseUrl: "" } });
+    return normalized;
+  }
+
+  return publicOrigin(req);
+}
+
+function present(tracker, baseUrl, hitCount = 0) {
   const image = tracker.image?.storedName
     ? {
         originalName: tracker.image.originalName,
         mimeType: tracker.image.mimeType,
         size: tracker.image.size,
-        url: mediaUrl(req, tracker._id),
+        url: `${baseUrl}/media/${tracker._id}`,
       }
     : null;
   return {
@@ -136,11 +198,26 @@ function readPage(value) {
 exports.listTrackers = async (req, res) => {
   const trackers = await Tracker.find().sort({ createdAt: -1 });
   const counts = await hitCountMap();
+  const baseUrl = await sharedBaseUrl(req);
   res.json(
     trackers.map((tracker) =>
-      present(tracker, req, counts.get(String(tracker._id)) || 0),
+      present(tracker, baseUrl, counts.get(String(tracker._id)) || 0),
     ),
   );
+};
+
+exports.getBaseUrl = async (req, res) => {
+  res.json({ baseUrl: await sharedBaseUrl(req) });
+};
+
+exports.updateBaseUrl = async (req, res) => {
+  const base = resolveBaseUrl(req.body?.baseUrl, req);
+  if (base.error) {
+    return res.status(400).json({ message: base.error });
+  }
+  await writeStoredBaseUrl(base.value);
+  await Tracker.collection.updateMany({}, { $unset: { baseUrl: "" } });
+  return res.json({ baseUrl: base.value });
 };
 
 exports.createTracker = async (req, res) => {
@@ -159,7 +236,8 @@ exports.createTracker = async (req, res) => {
       tag,
       image: imageFromFile(req.file),
     });
-    return res.status(201).json(present(tracker, req, 0));
+    const baseUrl = await sharedBaseUrl(req);
+    return res.status(201).json(present(tracker, baseUrl, 0));
   } catch (err) {
     await removeStored(req.file.filename);
     if (err.code === 11000) {
@@ -197,7 +275,8 @@ exports.updateTracker = async (req, res) => {
       await removeStored(previous);
     }
     const hitCount = await TrackerHit.countDocuments({ tracker: tracker._id });
-    return res.json(present(tracker, req, hitCount));
+    const baseUrl = await sharedBaseUrl(req);
+    return res.json(present(tracker, baseUrl, hitCount));
   } catch (err) {
     await removeStored(req.file?.filename);
     if (err.code === 11000) {

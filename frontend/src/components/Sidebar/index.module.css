@@ -1,0 +1,7 @@
+.sider {
+  overflow: auto;
+}
+
+.menu:global(.ant-menu) {
+  border-inline-end: 0;
+}

@@ -1,0 +1,24 @@
+.page {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: var(--ant-padding);
+  background: var(--ant-color-bg-layout);
+}
+
+.card {
+  width: 100%;
+  max-width: 400px;
+}
+
+.card :global(.ant-card-body) {
+  padding: var(--ant-padding-lg);
+}
+
+.header {
+  gap: var(--ant-margin-xxs);
+  margin-bottom: var(--ant-margin-lg);
+}
+
+.title:global(.ant-typography) {
+  margin: 0;
+}

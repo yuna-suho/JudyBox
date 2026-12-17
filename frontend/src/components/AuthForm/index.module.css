@@ -1,0 +1,16 @@
+.field:global(.ant-form-item) {
+  margin-bottom: var(--ant-margin);
+}
+
+.actions {
+  margin-bottom: var(--ant-margin);
+}
+
+.below {
+  margin-top: var(--ant-margin);
+}
+
+.link:global(.ant-btn) {
+  height: auto;
+  padding: 0;
+}

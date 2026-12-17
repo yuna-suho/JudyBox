@@ -1,0 +1,8 @@
+.card {
+  width: 100%;
+  max-width: 560px;
+}
+
+.greeting:global(.ant-typography) {
+  margin-top: 0;
+}

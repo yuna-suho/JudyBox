@@ -1,0 +1,15 @@
+const express = require("express");
+const router = express.Router();
+
+const trackers = require("../controllers/trackers");
+const { uploadImage } = require("../lib/imageFiles");
+const { authenticate, requireAdmin } = require("../middleware/auth");
+
+router.get("/", authenticate, requireAdmin, trackers.listTrackers);
+router.post("/", authenticate, requireAdmin, uploadImage, trackers.createTracker);
+router.get("/:id/file", authenticate, requireAdmin, trackers.serveTrackerFile);
+router.get("/:id/hits", authenticate, requireAdmin, trackers.listHits);
+router.put("/:id", authenticate, requireAdmin, uploadImage, trackers.updateTracker);
+router.delete("/:id", authenticate, requireAdmin, trackers.deleteTracker);
+
+module.exports = router;

@@ -2,7 +2,6 @@ const path = require("path");
 const { UAParser } = require("ua-parser-js");
 const Tracker = require("../models/Tracker");
 const TrackerHit = require("../models/TrackerHit");
-const { baseUrl } = require("../config/public");
 const { uploadDir, removeStored, imageFromFile } = require("../lib/imageFiles");
 
 const HIT_PAGE_SIZE = 20;
@@ -22,7 +21,7 @@ function validateTag(tag) {
 }
 
 function mediaUrl(req, id) {
-  const configured = (process.env.PUBLIC_BASE_URL || baseUrl || "").trim();
+  const configured = process.env.PUBLIC_BASE_URL;
   if (configured) {
     return `${configured.replace(/\/$/, "")}/media/${id}`;
   }

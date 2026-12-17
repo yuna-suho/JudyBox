@@ -17,7 +17,6 @@ mongoose
 
 const app = express();
 
-app.set("trust proxy", "loopback");
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 app.use(cors());
@@ -25,10 +24,6 @@ app.use(morgan("dev"));
 
 app.use("/", routes);
 
-const port = 5000;
-for (const host of ["127.0.0.1", "::1"]) {
-  app.listen(port, host, () => {
-    const shown = host.includes(":") ? `[${host}]` : host;
-    console.log(`Server is running at http://${shown}:${port}`);
-  });
-}
+app.listen(5000, () => {
+  console.log("Server is running on port 5000");
+});

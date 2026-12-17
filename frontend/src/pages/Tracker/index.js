@@ -13,6 +13,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api, { errorMessage } from "../../app/api";
+import useTrackerStream from "./stream";
 
 const { Text } = Typography;
 
@@ -49,26 +50,79 @@ export default function TrackerList() {
   const [savingBase, setSavingBase] = useState(false);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const catchingUp = useRef(false);
+  const queuedHits = useRef([]);
+  const loadGeneration = useRef(0);
 
-  const loadImages = useCallback(async () => {
-    setLoading(true);
+  const applyHitCount = useCallback((event) => {
+    setRows((current) =>
+      current.map((row) =>
+        row._id === event.trackerId ? { ...row, hitCount: event.hitCount } : row,
+      ),
+    );
+  }, []);
+
+  const flushHits = useCallback(() => {
+    catchingUp.current = false;
+    const events = queuedHits.current.splice(0);
+    for (const event of events) {
+      applyHitCount(event);
+    }
+  }, [applyHitCount]);
+
+  const loadImages = useCallback(async (options = {}) => {
+    const silent = options.silent === true;
+    const generation = ++loadGeneration.current;
+    catchingUp.current = true;
+    if (!silent) {
+      setLoading(true);
+    }
     try {
+      if (silent) {
+        const { data } = await api.get("/trackers");
+        if (generation !== loadGeneration.current) {
+          return;
+        }
+        setRows(data);
+        return;
+      }
       const [{ data }, { data: settings }] = await Promise.all([
         api.get("/trackers"),
         api.get("/trackers/base-url"),
       ]);
+      if (generation !== loadGeneration.current) {
+        return;
+      }
       setRows(data);
       baseForm.setFieldsValue({ baseUrl: settings.baseUrl });
     } catch (error) {
-      messageRef.current.error(errorMessage(error, "Could not load trackers"));
+      if (!silent && generation === loadGeneration.current) {
+        messageRef.current.error(errorMessage(error, "Could not load trackers"));
+      }
     } finally {
-      setLoading(false);
+      if (generation === loadGeneration.current) {
+        flushHits();
+        setLoading(false);
+      }
     }
-  }, [baseForm]);
+  }, [baseForm, flushHits]);
 
   useEffect(() => {
     loadImages();
   }, [loadImages]);
+
+  useTrackerStream(
+    (event) => {
+      if (catchingUp.current) {
+        queuedHits.current.push(event);
+        return;
+      }
+      applyHitCount(event);
+    },
+    () => {
+      loadImages({ silent: true });
+    },
+  );
 
   const close = () => {
     setOpen(false);

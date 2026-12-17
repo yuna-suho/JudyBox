@@ -2,6 +2,7 @@ import { App as AntApp, Breadcrumb, Table, Typography } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import api, { errorMessage } from "../../app/api";
+import useTrackerStream from "./stream";
 
 const { Text } = Typography;
 
@@ -80,24 +81,75 @@ export default function TrackerLogs() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [total, setTotal] = useState(0);
+  const trackerIdRef = useRef(null);
+  const pageRef = useRef(1);
+  const pageSizeRef = useRef(20);
+  const catchingUp = useRef(true);
+  const queuedHits = useRef([]);
+  const loadGeneration = useRef(0);
 
-  const loadPage = useCallback(async (id, nextPage) => {
-    setLoading(true);
+  const applyHit = useCallback((event) => {
+    if (event.trackerId !== trackerIdRef.current) {
+      return;
+    }
+    setTotal(event.hitCount);
+    if (pageRef.current !== 1) {
+      return;
+    }
+    setHits((current) => {
+      if (current.some((hit) => hit._id === event.hit?._id)) {
+        return current;
+      }
+      return [event.hit, ...current].slice(0, pageSizeRef.current);
+    });
+  }, []);
+
+  const flushHits = useCallback(() => {
+    catchingUp.current = false;
+    const events = queuedHits.current.splice(0);
+    for (const event of events) {
+      applyHit(event);
+    }
+  }, [applyHit]);
+
+  const loadPage = useCallback(async (id, nextPage, options = {}) => {
+    const silent = options.silent === true;
+    const generation = ++loadGeneration.current;
+    catchingUp.current = true;
+    if (!silent) {
+      setLoading(true);
+    }
     try {
-      const { data } = await api.get(`/trackers/${id}/hits`, { params: { page: nextPage } });
+      const { data } = await api.get(`/trackers/${id}/hits`, {
+        params: { page: nextPage },
+      });
+      if (generation !== loadGeneration.current) {
+        return;
+      }
+      trackerIdRef.current = id;
+      pageRef.current = data.page;
+      pageSizeRef.current = data.pageSize;
       setHits(data.hits);
       setTotal(data.total);
       setPage(data.page);
       setPageSize(data.pageSize);
     } catch (error) {
-      messageRef.current.error(errorMessage(error, "Could not load logs"));
+      if (!silent && generation === loadGeneration.current) {
+        messageRef.current.error(errorMessage(error, "Could not load logs"));
+      }
     } finally {
-      setLoading(false);
+      if (generation === loadGeneration.current) {
+        flushHits();
+        setLoading(false);
+      }
     }
-  }, []);
+  }, [flushHits]);
 
   useEffect(() => {
+    const generation = ++loadGeneration.current;
     let cancelled = false;
+    catchingUp.current = true;
+    trackerIdRef.current = null;
 
     async function load() {
       setLoading(true);
@@ -105,7 +157,7 @@ export default function TrackerLogs() {
       setTrackerId(null);
       try {
         const { data } = await api.get("/trackers");
-        if (cancelled) {
+        if (cancelled || generation !== loadGeneration.current) {
           return;
         }
         const tracker = data.find((row) => row.tag === tag);
@@ -113,26 +165,29 @@ export default function TrackerLogs() {
           setMissing(true);
           setHits([]);
           setTotal(0);
-          setLoading(false);
           return;
         }
         setTrackerId(tracker._id);
         const { data: logs } = await api.get(`/trackers/${tracker._id}/hits`, {
           params: { page: 1 },
         });
-        if (cancelled) {
+        if (cancelled || generation !== loadGeneration.current) {
           return;
         }
+        trackerIdRef.current = tracker._id;
+        pageRef.current = logs.page;
+        pageSizeRef.current = logs.pageSize;
         setHits(logs.hits);
         setTotal(logs.total);
         setPage(logs.page);
         setPageSize(logs.pageSize);
       } catch (error) {
-        if (!cancelled) {
+        if (!cancelled && generation === loadGeneration.current) {
           messageRef.current.error(errorMessage(error, "Could not load logs"));
         }
       } finally {
-        if (!cancelled) {
+        if (!cancelled && generation === loadGeneration.current) {
+          flushHits();
           setLoading(false);
         }
       }
@@ -141,8 +196,26 @@ export default function TrackerLogs() {
     load();
     return () => {
       cancelled = true;
+      queuedHits.current = [];
     };
-  }, [tag]);
+  }, [tag, flushHits]);
+
+  useTrackerStream(
+    (event) => {
+      if (catchingUp.current) {
+        queuedHits.current.push(event);
+        return;
+      }
+      applyHit(event);
+    },
+    () => {
+      const id = trackerIdRef.current;
+      if (!id) {
+        return;
+      }
+      loadPage(id, pageRef.current, { silent: true });
+    },
+  );
 
   return (
     <>

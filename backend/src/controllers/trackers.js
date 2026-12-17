@@ -4,9 +4,11 @@ const Tracker = require("../models/Tracker");
 const TrackerHit = require("../models/TrackerHit");
 const Setting = require("../models/Setting");
 const { uploadDir, removeStored, imageFromFile } = require("../lib/imageFiles");
+const { publish, subscribe } = require("../lib/trackerEvents");
 
 const HIT_PAGE_SIZE = 20;
 const TRACKER_BASE_URL = "trackerBaseUrl";
+const HEARTBEAT_MS = 25000;
 
 function readTag(body = {}) {
   return typeof body.tag === "string" ? body.tag.trim() : "";
@@ -153,10 +155,16 @@ function environmentFromRequest(req) {
 
 async function recordHit(trackerId, req) {
   try {
-    await TrackerHit.create({
+    const hit = await TrackerHit.create({
       tracker: trackerId,
       seenAt: new Date(),
       ...environmentFromRequest(req),
+    });
+    const hitCount = await TrackerHit.countDocuments({ tracker: trackerId });
+    publish({
+      trackerId: String(trackerId),
+      hitCount,
+      hit: presentHit(hit),
     });
   } catch (err) {
     console.error(err);
@@ -355,6 +363,55 @@ exports.serveTrackerFile = async (req, res) => {
     }
     console.error(err);
     return res.status(500).json({ message: "Could not load image" });
+  }
+};
+
+exports.streamHits = (req, res) => {
+  res.set({
+    "Content-Type": "text/event-stream",
+    "Cache-Control": "no-cache, no-transform",
+    Connection: "keep-alive",
+    "X-Accel-Buffering": "no",
+  });
+  res.flushHeaders();
+  res.write("retry: 3000\n\n");
+
+  let closed = false;
+  let unsubscribe = () => {};
+  const heartbeat = setInterval(() => {
+    write(": ping\n\n");
+  }, HEARTBEAT_MS);
+
+  function close() {
+    if (closed) {
+      return;
+    }
+    closed = true;
+    clearInterval(heartbeat);
+    unsubscribe();
+  }
+
+  function write(chunk) {
+    if (closed || res.writableEnded || res.destroyed) {
+      close();
+      return;
+    }
+    try {
+      res.write(chunk);
+    } catch (err) {
+      console.error(err);
+      close();
+    }
+  }
+
+  unsubscribe = subscribe((event) => {
+    write(`data: ${JSON.stringify(event)}\n\n`);
+  });
+
+  req.on("close", close);
+  res.on("close", close);
+  if (req.socket?.destroyed) {
+    close();
   }
 };
 

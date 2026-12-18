@@ -73,9 +73,31 @@
   pointer-events: none;
 }
 
-.imageError {
-  margin-top: 8px;
-  color: #ff4d4f;
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow: auto;
+}
+
+.choice {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.choiceSelected {
+  border-color: #1677ff;
+  background: #e6f4ff;
+}
+
+.pickerLink {
+  color: #1677ff;
 }
 
 .preview {

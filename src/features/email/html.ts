@@ -104,6 +104,38 @@ export function emailHtmlIsEmpty(html: string) {
   return emailHtmlText(html).length === 0;
 }
 
+const MEDIA_PATH = /^\/media\/([a-f\d]{24})$/i;
+
+export function trackerIdFromMediaUrl(src: string) {
+  try {
+    const url = new URL(src, "http://local.invalid");
+    return url.pathname.match(MEDIA_PATH)?.[1] || "";
+  } catch {
+    return "";
+  }
+}
+
+export function trackerPreviewSrc(src: string) {
+  const id = trackerIdFromMediaUrl(src);
+  return id ? `/api/trackers/${id}/file` : "";
+}
+
+function previewHtml(html: string) {
+  return sanitizeEmailHtml(html).replace(
+    /(<img\b[^>]*\bsrc=")([^"]*)(")/gi,
+    (full, start: string, src: string, end: string) => {
+      const local = trackerPreviewSrc(src);
+      if (local) {
+        return `${start}${local}${end}`;
+      }
+      if (trackerIdFromMediaUrl(src)) {
+        return full.replace(/\ssrc="[^"]*"/i, "");
+      }
+      return full;
+    },
+  );
+}
+
 export function previewDocument(html: string) {
   return `<!DOCTYPE html>
 <html>
@@ -120,6 +152,6 @@ export function previewDocument(html: string) {
   pre { margin: 0 0 0.75em; padding: 8px 12px; background: #f5f5f5; border-radius: 6px; overflow: auto; }
 </style>
 </head>
-<body>${sanitizeEmailHtml(html)}</body>
+<body>${previewHtml(html)}</body>
 </html>`;
 }

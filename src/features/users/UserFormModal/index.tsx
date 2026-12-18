@@ -17,6 +17,7 @@ export default function UserFormModal({
   okText,
   confirmLoading,
   form,
+  initialValues,
   onFinish,
   onCancel,
   password = false,
@@ -27,6 +28,7 @@ export default function UserFormModal({
   okText: string;
   confirmLoading: boolean;
   form: FormInstance<UserFormValues>;
+  initialValues?: Partial<UserFormValues>;
   onFinish: (values: UserFormValues) => void;
   onCancel: () => void;
   password?: boolean;
@@ -46,6 +48,7 @@ export default function UserFormModal({
         form={form}
         layout="vertical"
         requiredMark={false}
+        initialValues={initialValues}
         onFinish={onFinish}
       >
         <Form.Item

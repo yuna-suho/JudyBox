@@ -15,7 +15,15 @@ export default function AuthLayout({
 }) {
   return (
     <Flex align="center" justify="center" className={css.page}>
-      <BorderBeam count={2} lineWidth={1}>
+      <BorderBeam
+        count={2}
+        lineWidth={2}
+        color={[
+          { color: "#7c3aed", percent: 0 },
+          { color: "#06b6d4", percent: 57 },
+          { color: "#67e8f9", percent: 100 },
+        ]}
+      >
         <Card className={css.card}>
           <Flex vertical className={css.header}>
             <Title level={3} className={css.title}>

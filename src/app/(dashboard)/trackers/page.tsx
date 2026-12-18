@@ -74,6 +74,17 @@ export default function TrackerListPage() {
     loadImages();
   }, [loadImages]);
 
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    if (editing) {
+      form.setFieldsValue({ tag: editing.tag, file: undefined });
+    } else {
+      form.resetFields();
+    }
+  }, [open, editing, form]);
+
   useLiveTrackerHits((hit) => {
     if (seenHits.current.has(hit._id)) {
       return;
@@ -91,18 +102,15 @@ export default function TrackerListPage() {
   const close = () => {
     setOpen(false);
     setEditing(null);
-    form.resetFields();
   };
 
   const openCreate = () => {
     setEditing(null);
-    form.resetFields();
     setOpen(true);
   };
 
   const openEdit = (row: TrackerRow) => {
     setEditing(row);
-    form.setFieldsValue({ tag: row.tag, file: undefined });
     setOpen(true);
   };
 

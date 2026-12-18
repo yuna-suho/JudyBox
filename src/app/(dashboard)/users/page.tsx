@@ -15,7 +15,9 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "@/services/api";
 import { errorMessage } from "@/utils/error";
 import { useSession } from "@/hooks/useSession";
-import UserFormModal, { type UserFormValues } from "@/features/users/UserFormModal";
+import UserFormModal, {
+  type UserFormValues,
+} from "@/features/users/UserFormModal";
 import type { Account } from "@/types";
 
 const { Title } = Typography;
@@ -55,18 +57,23 @@ export default function UsersPage() {
     }
   }, [loadUsers, user?.role]);
 
+  useEffect(() => {
+    if (!editing) {
+      return;
+    }
+    form.setFieldsValue({
+      username: editing.username,
+      email: editing.email,
+      role: editing.role || "user",
+    });
+  }, [editing, form]);
+
   const openEdit = (account: Account) => {
     setEditing(account);
-    form.setFieldsValue({
-      username: account.username,
-      email: account.email,
-      role: account.role || "user",
-    });
   };
 
   const closeEdit = () => {
     setEditing(null);
-    form.resetFields();
   };
 
   const saveUser = async (values: UserFormValues) => {
@@ -102,13 +109,11 @@ export default function UsersPage() {
   };
 
   const openCreate = () => {
-    createForm.setFieldsValue({ role: "user" });
     setCreating(true);
   };
 
   const closeCreate = () => {
     setCreating(false);
-    createForm.resetFields();
   };
 
   const createUser = async (values: UserFormValues) => {
@@ -203,7 +208,7 @@ export default function UsersPage() {
           Users
         </Title>
         <Button type="primary" onClick={openCreate}>
-          Create User
+          Add User
         </Button>
       </Flex>
       <Table
@@ -229,6 +234,7 @@ export default function UsersPage() {
         okText="Add"
         confirmLoading={saving}
         form={createForm}
+        initialValues={{ role: "user" }}
         onFinish={createUser}
         onCancel={closeCreate}
         password

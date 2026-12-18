@@ -1,0 +1,225 @@
+"use client";
+
+import { SendOutlined } from "@ant-design/icons";
+import {
+  Button,
+  Card,
+  Form,
+  Input,
+  Select,
+  Spin,
+  Typography,
+} from "antd";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import HtmlEditor from "@/features/email/HtmlEditor";
+import { emailHtmlIsEmpty } from "@/features/email/html";
+import { api } from "@/services/api";
+import { errorMessage } from "@/utils/error";
+import { notifyError, notifySuccess } from "@/utils/toast";
+import { useSession } from "@/hooks/useSession";
+import type { SmtpRow } from "@/types";
+
+const { Title, Text } = Typography;
+
+type EmailFormValues = {
+  smtpId: string;
+  to: string;
+  subject: string;
+  html: string;
+};
+
+const RECIPIENT_LIMIT = 20;
+
+function recipientsOf(value: string) {
+  return value
+    .split(/[,;\n]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+function isEmail(email: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function serverLabel(server: SmtpRow) {
+  const from = server.fromName
+    ? `${server.fromName} <${server.fromEmail}>`
+    : server.fromEmail;
+  return `${from} (${server.host}:${server.port})`;
+}
+
+export default function EmailPage() {
+  const { user } = useSession();
+  const router = useRouter();
+  const [form] = Form.useForm<EmailFormValues>();
+  const [servers, setServers] = useState<SmtpRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+
+  useEffect(() => {
+    if (user && user.role !== "admin") {
+      router.replace("/dashboard");
+    }
+  }, [user, router]);
+
+  const loadServers = useCallback(async () => {
+    setLoading(true);
+    try {
+      const rows = await api<SmtpRow[]>("/api/smtp");
+      setServers(rows.filter((row) => row.enabled));
+    } catch (error) {
+      notifyError(errorMessage(error, "Could not load SMTP servers"));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (user?.role === "admin") {
+      loadServers();
+    }
+  }, [loadServers, user?.role]);
+
+  const send = async (values: EmailFormValues) => {
+    setSending(true);
+    try {
+      await api("/api/email", {
+        method: "POST",
+        body: {
+          smtpId: values.smtpId,
+          to: values.to.trim(),
+          subject: values.subject.trim(),
+          html: values.html,
+        },
+      });
+      form.resetFields(["to", "subject", "html"]);
+      notifySuccess("Email sent");
+    } catch (error) {
+      notifyError(errorMessage(error, "Could not send the email"));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  if (!user || user.role !== "admin") {
+    return null;
+  }
+
+  return (
+    <>
+      <Title level={3} style={{ marginTop: 0 }}>
+        Email
+      </Title>
+      <Text type="secondary">
+        Write a message and send it from an enabled SMTP server.
+      </Text>
+      {loading ? (
+        <div style={{ marginTop: 24 }}>
+          <Spin />
+        </div>
+      ) : servers.length === 0 ? (
+        <Card style={{ width: "100%", maxWidth: 720, marginTop: 16 }}>
+          <Text>Enable an SMTP server before sending email.</Text>
+          <div style={{ marginTop: 16 }}>
+            <Button type="primary" onClick={() => router.push("/smtp")}>
+              SMTP Management
+            </Button>
+          </div>
+        </Card>
+      ) : (
+        <Card style={{ width: "100%", maxWidth: 720, marginTop: 16 }}>
+          <Form<EmailFormValues>
+            form={form}
+            layout="vertical"
+            requiredMark={false}
+            initialValues={{ smtpId: servers[0]?._id }}
+            onFinish={send}
+          >
+            <Form.Item
+              name="smtpId"
+              label="From"
+              rules={[{ required: true, message: "Choose an SMTP server" }]}
+            >
+              <Select
+                options={servers.map((server) => ({
+                  value: server._id,
+                  label: serverLabel(server),
+                }))}
+              />
+            </Form.Item>
+            <Form.Item
+              name="to"
+              label="To"
+              rules={[
+                {
+                  validator(_, value: string | undefined) {
+                    const recipients = recipientsOf(value || "");
+                    if (recipients.length === 0) {
+                      return Promise.reject(new Error("Recipient is required"));
+                    }
+                    if (recipients.length > RECIPIENT_LIMIT) {
+                      return Promise.reject(new Error("Too many recipients"));
+                    }
+                    if (recipients.some((email) => !isEmail(email))) {
+                      return Promise.reject(
+                        new Error("Recipient email is invalid"),
+                      );
+                    }
+                    return Promise.resolve();
+                  },
+                },
+              ]}
+            >
+              <Input
+                autoComplete="off"
+                placeholder="recipient@example.com"
+              />
+            </Form.Item>
+            <Form.Item
+              name="subject"
+              label="Subject"
+              rules={[
+                {
+                  required: true,
+                  whitespace: true,
+                  message: "Subject is required",
+                },
+                { max: 200, message: "Subject is too long" },
+              ]}
+            >
+              <Input autoComplete="off" placeholder="Subject" />
+            </Form.Item>
+            <Form.Item
+              name="html"
+              label="Message"
+              rules={[
+                {
+                  validator(_, value: string | undefined) {
+                    if (emailHtmlIsEmpty(value || "")) {
+                      return Promise.reject(new Error("Message is required"));
+                    }
+                    if ((value || "").length > 50000) {
+                      return Promise.reject(new Error("Message is too long"));
+                    }
+                    return Promise.resolve();
+                  },
+                },
+              ]}
+            >
+              <HtmlEditor />
+            </Form.Item>
+            <Button
+              type="primary"
+              htmlType="submit"
+              icon={<SendOutlined />}
+              loading={sending}
+            >
+              Send
+            </Button>
+          </Form>
+        </Card>
+      )}
+    </>
+  );
+}

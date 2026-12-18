@@ -2,6 +2,8 @@
 
 import {
   FileImageOutlined,
+  MailOutlined,
+  SendOutlined,
   SlackOutlined,
   TeamOutlined,
 } from "@ant-design/icons";
@@ -22,6 +24,16 @@ const items = [
     key: "/trackers",
     icon: <FileImageOutlined />,
     label: "Tracker Management",
+  },
+  {
+    key: "/smtp",
+    icon: <MailOutlined />,
+    label: "SMTP Management",
+  },
+  {
+    key: "/email",
+    icon: <SendOutlined />,
+    label: "Email",
   },
   {
     key: "/slack",

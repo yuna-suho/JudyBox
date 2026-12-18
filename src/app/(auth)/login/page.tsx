@@ -1,6 +1,6 @@
 "use client";
 
-import { App as AntApp, Checkbox, Form } from "antd";
+import { Checkbox, Form } from "antd";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -14,6 +14,7 @@ import {
 import AuthLayout from "@/components/layouts/AuthLayout";
 import { api } from "@/services/api";
 import { errorMessage } from "@/utils/error";
+import { notifyError, notifySuccess } from "@/utils/toast";
 import { useSession } from "@/hooks/useSession";
 import type { PublicUser } from "@/types";
 
@@ -24,7 +25,6 @@ type LoginValues = {
 };
 
 function LoginForm() {
-  const { message } = AntApp.useApp();
   const { setUser } = useSession();
   const [form] = Form.useForm<LoginValues>();
   const [loading, setLoading] = useState(false);
@@ -42,10 +42,10 @@ function LoginForm() {
         },
       });
       setUser(data.user);
-      message.success(data.message || "Login successful");
+      notifySuccess(data.message || "Login successful");
       router.replace("/dashboard");
     } catch (error) {
-      message.error(errorMessage(error, "Could not log in"));
+      notifyError(errorMessage(error, "Could not log in"));
     } finally {
       setLoading(false);
     }

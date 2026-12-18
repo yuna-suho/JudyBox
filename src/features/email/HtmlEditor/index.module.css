@@ -1,0 +1,87 @@
+.wrap {
+  border: 1px solid #d9d9d9;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.editor {
+  min-height: 260px;
+}
+
+.surface {
+  min-height: 260px;
+  padding: 12px 14px;
+  outline: none;
+}
+
+.surface :global(p) {
+  margin: 0 0 0.75em;
+}
+
+.surface :global(h1),
+.surface :global(h2),
+.surface :global(h3) {
+  margin: 0.4em 0;
+  line-height: 1.3;
+}
+
+.surface :global(ul),
+.surface :global(ol) {
+  margin: 0 0 0.75em;
+  padding-left: 1.4em;
+}
+
+.surface :global(blockquote) {
+  margin: 0 0 0.75em;
+  padding-left: 12px;
+  border-left: 3px solid #d9d9d9;
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.surface :global(a) {
+  color: #1677ff;
+}
+
+.surface :global(img) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 0 0.75em;
+}
+
+.surface :global(p.is-empty:first-child)::before {
+  color: rgba(0, 0, 0, 0.25);
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+.imageError {
+  margin-top: 8px;
+  color: #ff4d4f;
+}
+
+.preview {
+  display: block;
+  width: 100%;
+  min-height: 308px;
+  border: 0;
+  background: #fff;
+}

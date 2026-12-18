@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  App as AntApp,
   Button,
   Card,
   Form,
@@ -14,13 +13,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/services/api";
 import { errorMessage } from "@/utils/error";
+import { notifyError, notifySuccess } from "@/utils/toast";
 import { useSession } from "@/hooks/useSession";
 import type { SlackConfig } from "@/types";
 
 const { Title, Text } = Typography;
 
 export default function SlackSettingsPage() {
-  const { message } = AntApp.useApp();
   const { user } = useSession();
   const router = useRouter();
   const [form] = Form.useForm<SlackConfig>();
@@ -50,7 +49,7 @@ export default function SlackSettingsPage() {
       } catch (error) {
         if (!cancelled) {
           setInitial({ token: "", channelId: "", enabled: false });
-          message.error(errorMessage(error, "Could not load Slack settings"));
+          notifyError(errorMessage(error, "Could not load Slack settings"));
         }
       } finally {
         if (!cancelled) {
@@ -63,7 +62,7 @@ export default function SlackSettingsPage() {
     return () => {
       cancelled = true;
     };
-  }, [message, user?.role]);
+  }, [user?.role]);
 
   const save = async (values: SlackConfig) => {
     setSaving(true);
@@ -78,9 +77,9 @@ export default function SlackSettingsPage() {
       });
       setInitial(saved);
       form.setFieldsValue(saved);
-      message.success("Slack settings saved");
+      notifySuccess("Slack settings saved");
     } catch (error) {
-      message.error(errorMessage(error, "Could not save Slack settings"));
+      notifyError(errorMessage(error, "Could not save Slack settings"));
     } finally {
       setSaving(false);
     }

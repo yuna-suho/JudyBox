@@ -66,6 +66,17 @@ export type SlackConfig = {
   enabled: boolean;
 };
 
+export type SmtpRow = {
+  _id: string;
+  host: string;
+  port: number;
+  secure: boolean;
+  username: string;
+  fromName: string;
+  fromEmail: string;
+  enabled: boolean;
+};
+
 export type Viewer = {
   ip: string;
   userAgent: string;

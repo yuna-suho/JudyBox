@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  App as AntApp,
   Button,
   Flex,
   Form,
@@ -14,6 +13,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/services/api";
 import { errorMessage } from "@/utils/error";
+import { notifyError, notifySuccess } from "@/utils/toast";
 import { useSession } from "@/hooks/useSession";
 import UserFormModal, {
   type UserFormValues,
@@ -23,7 +23,6 @@ import type { Account } from "@/types";
 const { Title } = Typography;
 
 export default function UsersPage() {
-  const { message } = AntApp.useApp();
   const { user, setUser } = useSession();
   const router = useRouter();
   const [form] = Form.useForm<UserFormValues>();
@@ -45,11 +44,11 @@ export default function UsersPage() {
     try {
       setUsers(await api<Account[]>("/api/users"));
     } catch (error) {
-      message.error(errorMessage(error, "Could not load users"));
+      notifyError(errorMessage(error, "Could not load users"));
     } finally {
       setLoading(false);
     }
-  }, [message]);
+  }, []);
 
   useEffect(() => {
     if (user?.role === "admin") {
@@ -98,11 +97,11 @@ export default function UsersPage() {
           role: values.role || user.role,
         });
       }
-      message.success("User updated");
+      notifySuccess("User updated");
       closeEdit();
       await loadUsers();
     } catch (error) {
-      message.error(errorMessage(error, "Could not update user"));
+      notifyError(errorMessage(error, "Could not update user"));
     } finally {
       setSaving(false);
     }
@@ -128,11 +127,11 @@ export default function UsersPage() {
           role: values.role,
         },
       });
-      message.success("Account added");
+      notifySuccess("Account added");
       closeCreate();
       await loadUsers();
     } catch (error) {
-      message.error(errorMessage(error, "Could not add account"));
+      notifyError(errorMessage(error, "Could not add account"));
     } finally {
       setSaving(false);
     }
@@ -141,10 +140,10 @@ export default function UsersPage() {
   const deleteUser = async (account: Account) => {
     try {
       await api(`/api/users/${account._id}`, { method: "DELETE" });
-      message.success("User deleted");
+      notifySuccess("User deleted");
       await loadUsers();
     } catch (error) {
-      message.error(errorMessage(error, "Could not delete user"));
+      notifyError(errorMessage(error, "Could not delete user"));
     }
   };
 

@@ -1,11 +1,12 @@
 "use client";
 
-import { App as AntApp, Breadcrumb, Button, Flex, Popconfirm, Table, Typography } from "antd";
+import { Breadcrumb, Button, Flex, Popconfirm, Table, Typography } from "antd";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/services/api";
 import { errorMessage } from "@/utils/error";
+import { notifyError, notifySuccess } from "@/utils/toast";
 import { useLiveTrackerHits } from "@/hooks/useLiveTrackerHits";
 import type { HitPage, TrackerHitRow, TrackerRow } from "@/types";
 
@@ -75,9 +76,6 @@ const logColumns = [
 ];
 
 export default function TrackerLogsPage() {
-  const { message } = AntApp.useApp();
-  const messageRef = useRef(message);
-  messageRef.current = message;
   const params = useParams<{ tag: string }>();
   const tag = typeof params.tag === "string" ? params.tag : "";
   const [trackerId, setTrackerId] = useState<string | null>(null);
@@ -125,7 +123,7 @@ export default function TrackerLogsPage() {
         await api<HitPage>(`/api/trackers/${id}/hits?page=${nextPage}`),
       );
     } catch (error) {
-      messageRef.current.error(errorMessage(error, "Could not load logs"));
+      notifyError(errorMessage(error, "Could not load logs"));
     } finally {
       setLoading(false);
     }
@@ -163,7 +161,7 @@ export default function TrackerLogsPage() {
         applyServerPage(logs);
       } catch (error) {
         if (!cancelled) {
-          messageRef.current.error(errorMessage(error, "Could not load logs"));
+          notifyError(errorMessage(error, "Could not load logs"));
         }
       } finally {
         if (!cancelled) {
@@ -189,7 +187,7 @@ export default function TrackerLogsPage() {
     const nextTotal = Math.max(0, total - 1);
     const lastPage = Math.max(1, Math.ceil(nextTotal / pageSize));
     await loadPage(trackerId, Math.min(page, lastPage));
-    message.success("Log deleted");
+    notifySuccess("Log deleted");
   };
 
   const removeAllLogs = async () => {
@@ -201,7 +199,7 @@ export default function TrackerLogsPage() {
     setHits([]);
     setTotal(0);
     setPage(1);
-    message.success("Logs deleted");
+    notifySuccess("Logs deleted");
   };
 
   const columns = [
@@ -218,7 +216,7 @@ export default function TrackerLogsPage() {
           getPopupContainer={() => document.body}
           onConfirm={() =>
             removeLog(row).catch((error) => {
-              message.error(errorMessage(error, "Could not delete log"));
+              notifyError(errorMessage(error, "Could not delete log"));
             })
           }
         >
@@ -271,7 +269,7 @@ export default function TrackerLogsPage() {
             disabled={!trackerId || total === 0}
             onConfirm={() =>
               removeAllLogs().catch((error) => {
-                message.error(errorMessage(error, "Could not delete logs"));
+                notifyError(errorMessage(error, "Could not delete logs"));
               })
             }
           >

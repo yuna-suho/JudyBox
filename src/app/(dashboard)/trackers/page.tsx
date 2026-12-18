@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  App as AntApp,
   Breadcrumb,
   Button,
   Flex,
@@ -16,6 +15,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/services/api";
 import { errorMessage } from "@/utils/error";
+import { notifyError, notifySuccess } from "@/utils/toast";
 import { useLiveTrackerHits } from "@/hooks/useLiveTrackerHits";
 import type { TrackerRow } from "@/types";
 
@@ -47,11 +47,8 @@ type TrackerFormValues = {
 };
 
 export default function TrackerListPage() {
-  const { message } = AntApp.useApp();
   const router = useRouter();
   const [form] = Form.useForm<TrackerFormValues>();
-  const messageRef = useRef(message);
-  messageRef.current = message;
   const [rows, setRows] = useState<TrackerRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -64,7 +61,7 @@ export default function TrackerListPage() {
     try {
       setRows(await api<TrackerRow[]>("/api/trackers"));
     } catch (error) {
-      messageRef.current.error(errorMessage(error, "Could not load trackers"));
+      notifyError(errorMessage(error, "Could not load trackers"));
     } finally {
       setLoading(false);
     }
@@ -125,15 +122,15 @@ export default function TrackerListPage() {
     try {
       if (editing) {
         await api(`/api/trackers/${editing._id}`, { method: "PUT", form: body });
-        message.success("Tracker updated");
+        notifySuccess("Tracker updated");
       } else {
         await api("/api/trackers", { method: "POST", form: body });
-        message.success("Tracker added");
+        notifySuccess("Tracker added");
       }
       close();
       await loadImages();
     } catch (error) {
-      message.error(
+      notifyError(
         errorMessage(
           error,
           editing ? "Could not update tracker" : "Could not add tracker",
@@ -147,10 +144,10 @@ export default function TrackerListPage() {
   const deleteImage = async (row: TrackerRow) => {
     try {
       await api(`/api/trackers/${row._id}`, { method: "DELETE" });
-      message.success("Tracker deleted");
+      notifySuccess("Tracker deleted");
       await loadImages();
     } catch (error) {
-      message.error(errorMessage(error, "Could not delete tracker"));
+      notifyError(errorMessage(error, "Could not delete tracker"));
     }
   };
 

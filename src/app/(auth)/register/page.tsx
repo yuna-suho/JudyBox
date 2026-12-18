@@ -1,6 +1,6 @@
 "use client";
 
-import { App as AntApp, Form } from "antd";
+import { Form } from "antd";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -14,6 +14,7 @@ import {
 import AuthLayout from "@/components/layouts/AuthLayout";
 import { api } from "@/services/api";
 import { errorMessage } from "@/utils/error";
+import { notifyError, notifySuccess } from "@/utils/toast";
 import { useSession } from "@/hooks/useSession";
 import type { PublicUser } from "@/types";
 
@@ -24,7 +25,6 @@ type RegisterValues = {
 };
 
 function RegisterForm() {
-  const { message } = AntApp.useApp();
   const { setUser } = useSession();
   const [form] = Form.useForm<RegisterValues>();
   const [loading, setLoading] = useState(false);
@@ -44,10 +44,10 @@ function RegisterForm() {
         },
       );
       setUser(data.user);
-      message.success(data.message || "Account created");
+      notifySuccess(data.message || "Account created");
       router.replace("/dashboard");
     } catch (error) {
-      message.error(errorMessage(error, "Could not create account"));
+      notifyError(errorMessage(error, "Could not create account"));
     } finally {
       setLoading(false);
     }

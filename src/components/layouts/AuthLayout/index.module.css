@@ -1,0 +1,26 @@
+.page {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: var(--ant-padding);
+  background: #c5d4e4;
+}
+
+.card:global(.ant-card) {
+  width: 100%;
+  max-width: 400px;
+  background: #fff;
+  box-shadow: 0 16px 40px rgba(16, 36, 62, 0.16);
+}
+
+.card:global(.ant-card) :global(.ant-card-body) {
+  padding: var(--ant-padding-xl);
+}
+
+.header:global(.ant-flex) {
+  gap: var(--ant-margin-sm);
+  margin-bottom: var(--ant-margin-xl);
+}
+
+.title:global(.ant-typography) {
+  margin: 0;
+}

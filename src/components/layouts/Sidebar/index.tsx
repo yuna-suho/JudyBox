@@ -1,0 +1,54 @@
+"use client";
+
+import {
+  FileImageOutlined,
+  SlackOutlined,
+  TeamOutlined,
+} from "@ant-design/icons";
+import { Layout, Menu } from "antd";
+import { usePathname, useRouter } from "next/navigation";
+import { useSession } from "@/hooks/useSession";
+import css from "./index.module.css";
+
+const { Sider } = Layout;
+
+const items = [
+  {
+    key: "/users",
+    icon: <TeamOutlined />,
+    label: "User Management",
+  },
+  {
+    key: "/trackers",
+    icon: <FileImageOutlined />,
+    label: "Tracker Management",
+  },
+  {
+    key: "/slack",
+    icon: <SlackOutlined />,
+    label: "Slack Settings",
+  },
+];
+
+function selectedKey(pathname: string) {
+  const match = items.find((item) => pathname.startsWith(item.key));
+  return match ? [match.key] : [];
+}
+
+export default function Sidebar() {
+  const { user } = useSession();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  return (
+    <Sider width={256} theme="light" className={css.sider}>
+      <Menu
+        mode="inline"
+        selectedKeys={selectedKey(pathname)}
+        onClick={({ key }) => router.push(key)}
+        className={css.menu}
+        items={user?.role === "admin" ? items : []}
+      />
+    </Sider>
+  );
+}

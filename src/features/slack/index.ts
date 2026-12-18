@@ -1,5 +1,6 @@
 import type { SlackConfig } from "@/types";
 import SlackSettings from "@/models/SlackSettings";
+import { formatKst } from "@/utils/kst";
 
 type Failure = { ok: false; status: number; message: string };
 
@@ -93,7 +94,7 @@ export function trackerHitText(
 ) {
   return [
     slackLine("Tag", tag),
-    slackLine("Time", hit.seenAt ? hit.seenAt.toISOString() : ""),
+    slackLine("Time", formatKst(hit.seenAt)),
     slackLine("IP", hit.ip),
     slackLine("Browser", hit.browser),
     slackLine("OS", hit.os),

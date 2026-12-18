@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/services/api";
 import { errorMessage } from "@/utils/error";
+import { formatKst } from "@/utils/kst";
 import { notifyError, notifySuccess } from "@/utils/toast";
 import { useLiveTrackerHits } from "@/hooks/useLiveTrackerHits";
 import type { HitPage, TrackerHitRow, TrackerRow } from "@/types";
@@ -17,18 +18,14 @@ function textOrDash(value?: string) {
 }
 
 function formatSeen(value?: string) {
-  const date = new Date(value || "");
-  if (Number.isNaN(date.getTime())) {
-    return "—";
-  }
-  return date.toLocaleString();
+  return formatKst(value) || "—";
 }
 
 const logColumns = [
   {
     title: "Time",
     dataIndex: "seenAt",
-    width: 180,
+    width: 210,
     render: (value: string) => formatSeen(value),
   },
   {
@@ -287,7 +284,7 @@ export default function TrackerLogsPage() {
           loading={loading}
           columns={columns}
           dataSource={hits}
-          scroll={{ x: 1190 }}
+          scroll={{ x: 1220 }}
           pagination={{
             current: page,
             pageSize,

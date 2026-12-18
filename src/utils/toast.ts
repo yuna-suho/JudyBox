@@ -24,7 +24,7 @@ function loadToastr() {
       toastr.options = {
         closeButton: true,
         progressBar: true,
-        positionClass: "toast-top-right",
+        positionClass: "toast-bottom-right",
         timeOut: 4000,
         extendedTimeOut: 1000,
         newestOnTop: true,

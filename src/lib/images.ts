@@ -47,7 +47,6 @@ export async function defaultTrackerImage(): Promise<SaveImageResult> {
     return {
       image: {
         storedName,
-        originalName: "default.png",
         mimeType: "image/png",
         size: bytes.length,
       },
@@ -81,7 +80,6 @@ export async function saveImage(
   return {
     image: {
       storedName,
-      originalName: path.basename(file.name || "image"),
       mimeType: file.type,
       size: file.size,
     },

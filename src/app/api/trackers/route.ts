@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { denied, ready } from "@/lib/http";
 import { defaultTrackerImage, saveImage } from "@/lib/images";
 import {
@@ -15,16 +15,16 @@ export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   await ready();
-  const auth = await requireAdmin();
+  const auth = await requireUser();
   if (!auth.user) {
     return denied(auth);
   }
-  return NextResponse.json(await listTrackers(requestOrigin(request)));
+  return NextResponse.json(await listTrackers(requestOrigin(request), auth.user));
 }
 
 export async function POST(request: Request) {
   await ready();
-  const auth = await requireAdmin();
+  const auth = await requireUser();
   if (!auth.user) {
     return denied(auth);
   }
@@ -43,7 +43,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: saved.error }, { status: 400 });
   }
 
-  const result = await createTracker(tag, saved.image, requestOrigin(request));
+  const result = await createTracker(
+    tag,
+    saved.image,
+    requestOrigin(request),
+    String(auth.user._id),
+  );
   if (!result.ok) {
     return NextResponse.json(
       { message: result.message },

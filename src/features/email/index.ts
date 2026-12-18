@@ -1,3 +1,4 @@
+import { ownsRecord, type AccessUser } from "@/lib/access";
 import { asMongoError } from "@/lib/mongo";
 import SmtpSettings from "@/models/SmtpSettings";
 import {
@@ -70,7 +71,7 @@ function fromAddress(name: string, email: string) {
   return name ? { name, address: email } : email;
 }
 
-export async function sendEmail(body: unknown) {
+export async function sendEmail(body: unknown, user: AccessUser) {
   const input = asRecord(body);
   const smtpId = readText(input.smtpId);
   const recipients = readRecipients(input.to);
@@ -106,7 +107,7 @@ export async function sendEmail(body: unknown) {
 
   try {
     const server = await SmtpSettings.findById(smtpId);
-    if (!server) {
+    if (!server || !ownsRecord(server.owner, user)) {
       return fail(404, "SMTP server not found");
     }
     if (!server.enabled) {

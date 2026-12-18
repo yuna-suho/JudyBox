@@ -1,6 +1,10 @@
 import type { LiveTrackerHit } from "@/types";
 
-type Listener = (hit: LiveTrackerHit) => void;
+export type PublishedTrackerHit = LiveTrackerHit & {
+  ownerId: string;
+};
+
+type Listener = (hit: PublishedTrackerHit) => void;
 
 type Hub = {
   listeners: Set<Listener>;
@@ -17,7 +21,7 @@ function hub() {
   return globalForHits.__judyboxHits;
 }
 
-export function publishTrackerHit(hit: LiveTrackerHit) {
+export function publishTrackerHit(hit: PublishedTrackerHit) {
   for (const listener of hub().listeners) {
     try {
       listener(hit);

@@ -13,7 +13,6 @@ import {
   Tag,
   Typography,
 } from "antd";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/services/api";
 import { errorMessage } from "@/utils/error";
@@ -47,19 +46,12 @@ const createDefaults: SmtpFormValues = {
 
 export default function SmtpManagementPage() {
   const { user } = useSession();
-  const router = useRouter();
   const [form] = Form.useForm<SmtpFormValues>();
   const [rows, setRows] = useState<SmtpRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<SmtpRow | null>(null);
-
-  useEffect(() => {
-    if (user && user.role !== "admin") {
-      router.replace("/dashboard");
-    }
-  }, [user, router]);
 
   const loadServers = useCallback(async () => {
     setLoading(true);
@@ -73,10 +65,10 @@ export default function SmtpManagementPage() {
   }, []);
 
   useEffect(() => {
-    if (user?.role === "admin") {
+    if (user) {
       loadServers();
     }
-  }, [loadServers, user?.role]);
+  }, [loadServers, user]);
 
   useEffect(() => {
     if (!open) {
@@ -157,11 +149,20 @@ export default function SmtpManagementPage() {
     }
   };
 
-  if (!user || user.role !== "admin") {
+  if (!user) {
     return null;
   }
 
   const columns = [
+    ...(user.role === "admin"
+      ? [
+          {
+            title: "Owner",
+            dataIndex: "ownerName",
+            render: (value: string) => value || "—",
+          },
+        ]
+      : []),
     { title: "Host", dataIndex: "host" },
     { title: "Port", dataIndex: "port", width: 90 },
     { title: "Username", dataIndex: "username" },

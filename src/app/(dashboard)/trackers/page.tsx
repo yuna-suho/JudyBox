@@ -17,6 +17,7 @@ import { api } from "@/services/api";
 import { errorMessage } from "@/utils/error";
 import { notifyError, notifySuccess } from "@/utils/toast";
 import { useLiveTrackerHits } from "@/hooks/useLiveTrackerHits";
+import { useSession } from "@/hooks/useSession";
 import type { TrackerRow } from "@/types";
 
 const { Text } = Typography;
@@ -47,6 +48,7 @@ type TrackerFormValues = {
 };
 
 export default function TrackerListPage() {
+  const { user } = useSession();
   const router = useRouter();
   const [form] = Form.useForm<TrackerFormValues>();
   const [rows, setRows] = useState<TrackerRow[]>([]);
@@ -152,11 +154,16 @@ export default function TrackerListPage() {
   };
 
   const columns = [
+    ...(user?.role === "admin"
+      ? [
+          {
+            title: "Owner",
+            dataIndex: "ownerName",
+            render: (value: string) => value || "—",
+          },
+        ]
+      : []),
     { title: "Tag", dataIndex: "tag" },
-    {
-      title: "File",
-      render: (_: unknown, row: TrackerRow) => row.image?.originalName || "—",
-    },
     {
       title: "Size",
       width: 110,
@@ -260,7 +267,7 @@ export default function TrackerListPage() {
             label="Image"
             extra={
               editing?.image
-                ? `Current file: ${editing.image.originalName}. Leave empty to keep it.`
+                ? "Leave empty to keep the current image."
                 : "JPEG, PNG, GIF, or WebP. 5MB max. Leave empty to use the default image."
             }
           >

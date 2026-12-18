@@ -1,4 +1,4 @@
-import mongoose, { Schema, type Model } from "mongoose";
+import mongoose, { Schema, type Model, type Types } from "mongoose";
 
 export interface SmtpSettingsFields {
   host: string;
@@ -9,6 +9,7 @@ export interface SmtpSettingsFields {
   fromName: string;
   fromEmail: string;
   enabled: boolean;
+  owner?: Types.ObjectId;
   updatedAt: Date;
 }
 
@@ -21,11 +22,20 @@ const smtpSettingsSchema = new Schema<SmtpSettingsFields>({
   fromName: { type: String, default: "" },
   fromEmail: { type: String, default: "" },
   enabled: { type: Boolean, default: false },
+  owner: {
+    type: Schema.Types.ObjectId,
+    ref: "User",
+    index: true,
+  },
   updatedAt: { type: Date, default: Date.now },
 });
 
-const SmtpSettings =
-  (mongoose.models.SmtpSettings as Model<SmtpSettingsFields> | undefined) ||
-  mongoose.model<SmtpSettingsFields>("SmtpSettings", smtpSettingsSchema);
+if (mongoose.models.SmtpSettings) {
+  mongoose.deleteModel("SmtpSettings");
+}
+const SmtpSettings = mongoose.model<SmtpSettingsFields>(
+  "SmtpSettings",
+  smtpSettingsSchema,
+);
 
 export default SmtpSettings;

@@ -1,5 +1,7 @@
+import type { Types } from "mongoose";
 import nodemailer from "nodemailer";
 import type { SmtpRow } from "@/types";
+import { ownerName, ownsRecord, type AccessUser } from "@/lib/access";
 import { asMongoError } from "@/lib/mongo";
 import SmtpSettings from "@/models/SmtpSettings";
 
@@ -85,6 +87,7 @@ function present(doc: {
   fromName?: string;
   fromEmail?: string;
   enabled?: boolean;
+  owner?: unknown;
 }): SmtpRow {
   return {
     _id: String(doc._id),
@@ -95,6 +98,7 @@ function present(doc: {
     fromName: doc.fromName || "",
     fromEmail: doc.fromEmail || "",
     enabled: doc.enabled === true,
+    ownerName: ownerName(doc.owner),
   };
 }
 
@@ -231,12 +235,16 @@ function failed(error: unknown, message: string) {
   return fail(500, message);
 }
 
-export async function listSmtpServers() {
-  const docs = await SmtpSettings.find().sort({ updatedAt: -1, _id: -1 }).lean();
+export async function listSmtpServers(user: AccessUser) {
+  const filter =
+    user.role === "admin" ? {} : { owner: user._id as Types.ObjectId };
+  const docs = await SmtpSettings.find(filter)
+    .populate("owner", "username")
+    .sort({ updatedAt: -1, _id: -1 });
   return docs.map((doc) => present(doc));
 }
 
-export async function createSmtpServer(body: unknown) {
+export async function createSmtpServer(body: unknown, ownerId: string) {
   const parsed = parseSmtp(body, true);
   if (!parsed.ok) {
     return parsed;
@@ -248,22 +256,28 @@ export async function createSmtpServer(body: unknown) {
   try {
     const created = await SmtpSettings.create({
       ...parsed.value,
+      owner: ownerId,
       updatedAt: new Date(),
     });
+    await created.populate("owner", "username");
     return { ok: true as const, server: present(created) };
   } catch (error) {
     return failed(error, "Could not add SMTP server");
   }
 }
 
-export async function updateSmtpServer(id: string, body: unknown) {
+export async function updateSmtpServer(
+  id: string,
+  body: unknown,
+  user: AccessUser,
+) {
   const parsed = parseSmtp(body, false);
   if (!parsed.ok) {
     return parsed;
   }
   try {
     const existing = await SmtpSettings.findById(id);
-    if (!existing) {
+    if (!existing || !ownsRecord(existing.owner, user)) {
       return fail(404, "SMTP server not found");
     }
     const password = parsed.value.password || existing.password;
@@ -286,18 +300,20 @@ export async function updateSmtpServer(id: string, body: unknown) {
       existing.password = parsed.value.password;
     }
     await existing.save();
+    await existing.populate("owner", "username");
     return { ok: true as const, server: present(existing) };
   } catch (error) {
     return failed(error, "Could not update SMTP server");
   }
 }
 
-export async function deleteSmtpServer(id: string) {
+export async function deleteSmtpServer(id: string, user: AccessUser) {
   try {
-    const deleted = await SmtpSettings.findByIdAndDelete(id);
-    if (!deleted) {
+    const existing = await SmtpSettings.findById(id);
+    if (!existing || !ownsRecord(existing.owner, user)) {
       return fail(404, "SMTP server not found");
     }
+    await existing.deleteOne();
     return { ok: true as const };
   } catch (error) {
     return failed(error, "Could not delete SMTP server");

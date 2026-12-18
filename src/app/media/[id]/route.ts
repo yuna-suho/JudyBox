@@ -31,7 +31,12 @@ export async function GET(request: Request, { params }: IdContext) {
     }
 
     if (!fromEmailComposer(request)) {
-      await recordHit(tracker._id, viewerFrom(request), tracker.tag);
+      await recordHit(
+        tracker._id,
+        viewerFrom(request),
+        tracker.tag,
+        String(tracker.owner || ""),
+      );
     }
     const image = await readStoredImage(tracker);
     if (!image) {

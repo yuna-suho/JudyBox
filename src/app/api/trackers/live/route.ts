@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { denied, ready } from "@/lib/http";
 import { subscribeTrackerHits } from "@/features/trackers/events";
 
@@ -7,10 +7,12 @@ export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   await ready();
-  const auth = await requireAdmin();
+  const auth = await requireUser();
   if (!auth.user) {
     return denied(auth);
   }
+  const viewerId = String(auth.user._id);
+  const admin = auth.user.role === "admin";
 
   const encoder = new TextEncoder();
   let unsubscribe = () => {};
@@ -32,6 +34,9 @@ export async function GET(request: Request) {
       };
       send("retry: 2000\n\n");
       unsubscribe = subscribeTrackerHits((hit) => {
+        if (!admin && hit.ownerId !== viewerId) {
+          return;
+        }
         send(`data: ${JSON.stringify(hit)}\n\n`);
       });
       keepAlive = setInterval(() => {

@@ -16,13 +16,11 @@ export type Account = {
 
 export type StoredImage = {
   storedName: string;
-  originalName: string;
   mimeType: string;
   size: number;
 };
 
 export type TrackerImage = {
-  originalName: string;
   mimeType: string;
   size: number;
   url: string;
@@ -33,6 +31,7 @@ export type TrackerRow = {
   tag: string;
   image: TrackerImage | null;
   hitCount: number;
+  ownerName: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -75,6 +74,7 @@ export type SmtpRow = {
   fromName: string;
   fromEmail: string;
   enabled: boolean;
+  ownerName: string;
 };
 
 export type Viewer = {

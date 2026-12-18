@@ -57,12 +57,6 @@ export default function EmailPage() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
 
-  useEffect(() => {
-    if (user && user.role !== "admin") {
-      router.replace("/dashboard");
-    }
-  }, [user, router]);
-
   const loadServers = useCallback(async () => {
     setLoading(true);
     try {
@@ -76,10 +70,10 @@ export default function EmailPage() {
   }, []);
 
   useEffect(() => {
-    if (user?.role === "admin") {
+    if (user) {
       loadServers();
     }
-  }, [loadServers, user?.role]);
+  }, [loadServers, user]);
 
   const send = async (values: EmailFormValues) => {
     setSending(true);
@@ -102,7 +96,7 @@ export default function EmailPage() {
     }
   };
 
-  if (!user || user.role !== "admin") {
+  if (!user) {
     return null;
   }
 

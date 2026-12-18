@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { denied, ready } from "@/lib/http";
 import { deleteSmtpServer, updateSmtpServer } from "@/features/smtp";
 
@@ -10,13 +10,13 @@ type IdContext = { params: Promise<{ id: string }> };
 
 export async function PUT(request: Request, { params }: IdContext) {
   await ready();
-  const auth = await requireAdmin();
+  const auth = await requireUser();
   if (!auth.user) {
     return denied(auth);
   }
   const { id } = await params;
   const body: unknown = await request.json().catch(() => ({}));
-  const result = await updateSmtpServer(id, body);
+  const result = await updateSmtpServer(id, body, auth.user);
   if (!result.ok) {
     return NextResponse.json(
       { message: result.message },
@@ -28,12 +28,12 @@ export async function PUT(request: Request, { params }: IdContext) {
 
 export async function DELETE(_request: Request, { params }: IdContext) {
   await ready();
-  const auth = await requireAdmin();
+  const auth = await requireUser();
   if (!auth.user) {
     return denied(auth);
   }
   const { id } = await params;
-  const result = await deleteSmtpServer(id);
+  const result = await deleteSmtpServer(id, auth.user);
   if (!result.ok) {
     return NextResponse.json(
       { message: result.message },

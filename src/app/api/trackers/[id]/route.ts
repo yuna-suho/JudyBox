@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { denied, ready } from "@/lib/http";
 import { removeStored, saveImage } from "@/lib/images";
 import type { StoredImage } from "@/types";
@@ -18,7 +18,7 @@ type IdContext = { params: Promise<{ id: string }> };
 
 export async function PUT(request: Request, { params }: IdContext) {
   await ready();
-  const auth = await requireAdmin();
+  const auth = await requireUser();
   if (!auth.user) {
     return denied(auth);
   }
@@ -42,7 +42,13 @@ export async function PUT(request: Request, { params }: IdContext) {
     return NextResponse.json({ message: tagError }, { status: 400 });
   }
 
-  const result = await updateTracker(id, tag, image, requestOrigin(request));
+  const result = await updateTracker(
+    id,
+    tag,
+    image,
+    requestOrigin(request),
+    auth.user,
+  );
   if (!result.ok) {
     return NextResponse.json(
       { message: result.message },
@@ -54,12 +60,12 @@ export async function PUT(request: Request, { params }: IdContext) {
 
 export async function DELETE(_request: Request, { params }: IdContext) {
   await ready();
-  const auth = await requireAdmin();
+  const auth = await requireUser();
   if (!auth.user) {
     return denied(auth);
   }
   const { id } = await params;
-  const result = await deleteTracker(id);
+  const result = await deleteTracker(id, auth.user);
   if (!result.ok) {
     return NextResponse.json(
       { message: result.message },

@@ -1,11 +1,12 @@
 import { UAParser } from "ua-parser-js";
-import type { Types } from "mongoose";
+import { Types } from "mongoose";
 import type { StoredImage, TrackerHitRow, TrackerRow, Viewer } from "@/types";
 import { asMongoError } from "@/lib/mongo";
 import Tracker, { type TrackerDocument } from "@/models/Tracker";
 import TrackerHit from "@/models/TrackerHit";
 import { removeStored } from "@/lib/images";
 import { notifyTrackerHit } from "@/features/slack";
+import { ownerName, ownsRecord, type AccessUser } from "@/lib/access";
 import { publishTrackerHit } from "./events";
 
 const HIT_PAGE_SIZE = 20;
@@ -41,7 +42,6 @@ export function present(
 ): TrackerRow {
   const image = tracker.image?.storedName
     ? {
-        originalName: tracker.image.originalName,
         mimeType: tracker.image.mimeType,
         size: tracker.image.size,
         url: `${origin}/media/${String(tracker._id)}`,
@@ -52,6 +52,7 @@ export function present(
     tag: tracker.tag,
     image,
     hitCount,
+    ownerName: ownerName(tracker.owner),
     createdAt: iso(tracker.createdAt),
     updatedAt: iso(tracker.updatedAt),
   };
@@ -167,6 +168,7 @@ export async function recordHit(
   trackerId: Types.ObjectId | string,
   environment: Viewer,
   tag: string,
+  ownerId: string,
 ) {
   try {
     const created = await TrackerHit.create({
@@ -176,6 +178,7 @@ export async function recordHit(
     });
     publishTrackerHit({
       trackerId: String(trackerId),
+      ownerId,
       ...presentHit(created),
     });
     await notifyTrackerHit(tag, created);
@@ -199,8 +202,20 @@ function readPage(value: string | null) {
   return page;
 }
 
-export async function listTrackers(origin: string) {
-  const trackers = await Tracker.find().sort({ createdAt: -1 });
+async function ownedTracker(id: string, user: AccessUser) {
+  const tracker = await findTracker(id);
+  if (!tracker || !ownsRecord(tracker.owner, user)) {
+    return null;
+  }
+  return tracker;
+}
+
+export async function listTrackers(origin: string, user: AccessUser) {
+  const filter =
+    user.role === "admin" ? {} : { owner: user._id as Types.ObjectId };
+  const trackers = (await Tracker.find(filter)
+    .populate("owner", "username")
+    .sort({ createdAt: -1 })) as TrackerDocument[];
   const counts = await hitCountMap();
   return trackers.map((tracker) =>
     present(tracker, origin, counts.get(String(tracker._id)) || 0),
@@ -211,9 +226,11 @@ export async function createTracker(
   tag: string,
   image: StoredImage,
   origin: string,
+  ownerId: string,
 ) {
   try {
-    const tracker = await Tracker.create({ tag, image });
+    const tracker = await Tracker.create({ tag, image, owner: ownerId });
+    await tracker.populate("owner", "username");
     return {
       ok: true as const,
       status: 201,
@@ -235,9 +252,10 @@ export async function updateTracker(
   tag: string,
   image: StoredImage | null,
   origin: string,
+  user: AccessUser,
 ) {
   try {
-    const tracker = await Tracker.findById(id);
+    const tracker = await ownedTracker(id, user);
     if (!tracker) {
       await removeStored(image?.storedName);
       return fail(404, "Image not found");
@@ -251,6 +269,7 @@ export async function updateTracker(
       return fail(400, "Image is required");
     }
     await tracker.save();
+    await tracker.populate("owner", "username");
     if (image && previous && previous !== image.storedName) {
       await removeStored(previous);
     }
@@ -270,9 +289,9 @@ export async function updateTracker(
   }
 }
 
-export async function deleteTracker(id: string) {
+export async function deleteTracker(id: string, user: AccessUser) {
   try {
-    const tracker = await Tracker.findById(id);
+    const tracker = await ownedTracker(id, user);
     if (!tracker) {
       return fail(404, "Image not found");
     }
@@ -291,9 +310,13 @@ export async function deleteTracker(id: string) {
   }
 }
 
-export async function deleteHit(trackerId: string, hitId: string) {
+export async function deleteHit(
+  trackerId: string,
+  hitId: string,
+  user: AccessUser,
+) {
   try {
-    const tracker = await findTracker(trackerId);
+    const tracker = await ownedTracker(trackerId, user);
     if (!tracker) {
       return fail(404, "Image not found");
     }
@@ -315,9 +338,9 @@ export async function deleteHit(trackerId: string, hitId: string) {
   }
 }
 
-export async function deleteHits(trackerId: string) {
+export async function deleteHits(trackerId: string, user: AccessUser) {
   try {
-    const tracker = await findTracker(trackerId);
+    const tracker = await ownedTracker(trackerId, user);
     if (!tracker) {
       return fail(404, "Image not found");
     }
@@ -329,9 +352,13 @@ export async function deleteHits(trackerId: string) {
   }
 }
 
-export async function listHits(id: string, pageValue: string | null) {
+export async function listHits(
+  id: string,
+  pageValue: string | null,
+  user: AccessUser,
+) {
   try {
-    const tracker = await Tracker.findById(id);
+    const tracker = await ownedTracker(id, user);
     if (!tracker) {
       return fail(404, "Image not found");
     }

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { denied, ready } from "@/lib/http";
 import { deleteHit } from "@/features/trackers";
 
@@ -10,12 +10,12 @@ type HitContext = { params: Promise<{ id: string; hitId: string }> };
 
 export async function DELETE(_request: Request, { params }: HitContext) {
   await ready();
-  const auth = await requireAdmin();
+  const auth = await requireUser();
   if (!auth.user) {
     return denied(auth);
   }
   const { id, hitId } = await params;
-  const result = await deleteHit(id, hitId);
+  const result = await deleteHit(id, hitId, auth.user);
   if (!result.ok) {
     return NextResponse.json(
       { message: result.message },

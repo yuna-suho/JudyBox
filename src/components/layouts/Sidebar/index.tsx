@@ -47,6 +47,16 @@ function selectedKey(pathname: string) {
   return match ? [match.key] : [];
 }
 
+function visibleItems(role?: string) {
+  if (role === "admin") {
+    return items;
+  }
+  return items.filter(
+    (item) =>
+      item.key === "/trackers" || item.key === "/smtp" || item.key === "/email",
+  );
+}
+
 export default function Sidebar() {
   const { user } = useSession();
   const router = useRouter();
@@ -59,7 +69,7 @@ export default function Sidebar() {
         selectedKeys={selectedKey(pathname)}
         onClick={({ key }) => router.push(key)}
         className={css.menu}
-        items={user?.role === "admin" ? items : []}
+        items={visibleItems(user?.role)}
       />
     </Sider>
   );

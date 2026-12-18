@@ -1,21 +1,11 @@
 "use client";
 
 import "toastr/build/toastr.min.css";
+import type toastr from "toastr";
 
-type ToastrApi = {
-  success: (message: string) => void;
-  error: (message: string) => void;
-  options: {
-    closeButton: boolean;
-    progressBar: boolean;
-    positionClass: string;
-    timeOut: number;
-    extendedTimeOut: number;
-    newestOnTop: boolean;
-  };
-};
+type ToastrClient = typeof toastr;
 
-let loading: Promise<ToastrApi> | null = null;
+let loading: Promise<ToastrClient> | null = null;
 
 function loadToastr() {
   if (!loading) {

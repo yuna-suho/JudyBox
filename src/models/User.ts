@@ -67,7 +67,7 @@ userSchema.pre("save", async function (this: UserDocument) {
 userSchema.set("toJSON", {
   transform(_doc, ret) {
     const rest = { ...ret };
-    delete rest.password;
+    Reflect.deleteProperty(rest, "password");
     return rest;
   },
 });

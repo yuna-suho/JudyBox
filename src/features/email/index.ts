@@ -7,6 +7,11 @@ import {
   sanitizeEmailHtml,
 } from "@/features/email/html";
 import {
+  ATTACHMENT_BYTES,
+  ATTACHMENT_LIMIT,
+  ATTACHMENT_TOTAL_BYTES,
+} from "@/features/email/limits";
+import {
   createSmtpTransport,
   describeSmtpError,
 } from "@/features/smtp";
@@ -16,6 +21,12 @@ type Failure = { ok: false; status: number; message: string };
 const SUBJECT_LIMIT = 200;
 const BODY_LIMIT = 50000;
 const RECIPIENT_LIMIT = 20;
+
+type MailAttachment = {
+  filename: string;
+  contentType: string;
+  content: Buffer;
+};
 
 function fail(status: number, message: string): Failure {
   return { ok: false, status, message };
@@ -71,7 +82,59 @@ function fromAddress(name: string, email: string) {
   return name ? { name, address: email } : email;
 }
 
-export async function sendEmail(body: unknown, user: AccessUser) {
+function attachmentName(name: string) {
+  const base = name.split(/[/\\]/).pop()?.replace(/[\u0000-\u001f"]/g, "").trim() || "";
+  if (!base || base === "." || base === "..") {
+    return "";
+  }
+  return base.slice(0, 180);
+}
+
+function attachmentType(value: string) {
+  const type = value.trim().toLowerCase();
+  if (!type || type.length > 120 || /[\r\n;]/.test(type)) {
+    return "application/octet-stream";
+  }
+  return type;
+}
+
+async function readAttachments(files: File[]): Promise<
+  Failure | { ok: true; attachments: MailAttachment[] }
+> {
+  if (files.length > ATTACHMENT_LIMIT) {
+    return fail(400, "Too many attachments");
+  }
+  let total = 0;
+  const attachments: MailAttachment[] = [];
+  for (const file of files) {
+    if (!file.size) {
+      return fail(400, "Attachment is empty");
+    }
+    if (file.size > ATTACHMENT_BYTES) {
+      return fail(400, "Attachment is too large");
+    }
+    total += file.size;
+    if (total > ATTACHMENT_TOTAL_BYTES) {
+      return fail(400, "Attachments are too large");
+    }
+    const filename = attachmentName(file.name || "");
+    if (!filename) {
+      return fail(400, "Attachment name is invalid");
+    }
+    attachments.push({
+      filename,
+      contentType: attachmentType(file.type || ""),
+      content: Buffer.from(await file.arrayBuffer()),
+    });
+  }
+  return { ok: true, attachments };
+}
+
+export async function sendEmail(
+  body: unknown,
+  user: AccessUser,
+  files: File[] = [],
+) {
   const input = asRecord(body);
   const smtpId = readText(input.smtpId);
   const recipients = readRecipients(input.to);
@@ -104,6 +167,10 @@ export async function sendEmail(body: unknown, user: AccessUser) {
   if (emailHtmlIsEmpty(html)) {
     return fail(400, "Message is required");
   }
+  const attached = await readAttachments(files);
+  if (!attached.ok) {
+    return attached;
+  }
 
   try {
     const server = await SmtpSettings.findById(smtpId);
@@ -122,6 +189,12 @@ export async function sendEmail(body: unknown, user: AccessUser) {
         subject,
         html,
         text,
+        attachments: attached.attachments.map((file) => ({
+          filename: file.filename,
+          content: file.content,
+          contentType: file.contentType,
+          contentDisposition: "attachment" as const,
+        })),
         disableFileAccess: true,
         disableUrlAccess: true,
       });

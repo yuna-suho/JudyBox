@@ -1,6 +1,6 @@
 "use client";
 
-import { SendOutlined } from "@ant-design/icons";
+import { PaperClipOutlined, SendOutlined } from "@ant-design/icons";
 import {
   Button,
   Card,
@@ -9,11 +9,18 @@ import {
   Select,
   Spin,
   Typography,
+  Upload,
+  type UploadFile,
 } from "antd";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import HtmlEditor from "@/features/email/HtmlEditor";
 import { emailHtmlIsEmpty } from "@/features/email/html";
+import {
+  ATTACHMENT_BYTES,
+  ATTACHMENT_LIMIT,
+  ATTACHMENT_TOTAL_BYTES,
+} from "@/features/email/limits";
 import { api } from "@/services/api";
 import { errorMessage } from "@/utils/error";
 import { notifyError, notifySuccess } from "@/utils/toast";
@@ -27,6 +34,7 @@ type EmailFormValues = {
   to: string;
   subject: string;
   html: string;
+  attachments?: UploadFile[];
 };
 
 const RECIPIENT_LIMIT = 20;
@@ -40,6 +48,34 @@ function recipientsOf(value: string) {
 
 function isEmail(email: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function fileListOf(event: { fileList?: UploadFile[] } | UploadFile[]) {
+  if (Array.isArray(event)) {
+    return event;
+  }
+  return event.fileList || [];
+}
+
+function attachmentError(files: UploadFile[]) {
+  if (files.length > ATTACHMENT_LIMIT) {
+    return "Too many attachments";
+  }
+  let total = 0;
+  for (const file of files) {
+    const size = file.size || 0;
+    if (!size) {
+      return "Attachment is empty";
+    }
+    if (size > ATTACHMENT_BYTES) {
+      return "Attachment is too large";
+    }
+    total += size;
+    if (total > ATTACHMENT_TOTAL_BYTES) {
+      return "Attachments are too large";
+    }
+  }
+  return "";
 }
 
 function serverLabel(server: SmtpRow) {
@@ -78,16 +114,18 @@ export default function EmailPage() {
   const send = async (values: EmailFormValues) => {
     setSending(true);
     try {
-      await api("/api/email", {
-        method: "POST",
-        body: {
-          smtpId: values.smtpId,
-          to: values.to.trim(),
-          subject: values.subject.trim(),
-          html: values.html,
-        },
-      });
-      form.resetFields(["to", "subject", "html"]);
+      const body = new FormData();
+      body.append("smtpId", values.smtpId);
+      body.append("to", values.to.trim());
+      body.append("subject", values.subject.trim());
+      body.append("html", values.html);
+      for (const file of values.attachments || []) {
+        if (file.originFileObj) {
+          body.append("attachment", file.originFileObj, file.name);
+        }
+      }
+      await api("/api/email", { method: "POST", form: body });
+      form.resetFields(["to", "subject", "html", "attachments"]);
       notifySuccess("Email sent");
     } catch (error) {
       notifyError(errorMessage(error, "Could not send the email"));
@@ -202,6 +240,29 @@ export default function EmailPage() {
               ]}
             >
               <HtmlEditor />
+            </Form.Item>
+            <Form.Item
+              name="attachments"
+              label="Attachments"
+              valuePropName="fileList"
+              getValueFromEvent={fileListOf}
+              extra="Up to 10 files. 10MB each, 25MB total."
+              rules={[
+                {
+                  validator(_, value: UploadFile[] | undefined) {
+                    const message = attachmentError(value || []);
+                    return message
+                      ? Promise.reject(new Error(message))
+                      : Promise.resolve();
+                  },
+                },
+              ]}
+            >
+              <Upload multiple beforeUpload={() => false} maxCount={ATTACHMENT_LIMIT}>
+                <Button icon={<PaperClipOutlined />} htmlType="button">
+                  Add files
+                </Button>
+              </Upload>
             </Form.Item>
             <Button
               type="primary"

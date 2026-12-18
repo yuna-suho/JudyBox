@@ -17,6 +17,14 @@ function textOrDash(value?: string) {
   return value ? value : "—";
 }
 
+function tagFromRoute(value: string) {
+  try {
+    return decodeURIComponent(value).normalize("NFC");
+  } catch {
+    return value.normalize("NFC");
+  }
+}
+
 function formatSeen(value?: string) {
   return formatKst(value) || "—";
 }
@@ -74,7 +82,8 @@ const logColumns = [
 
 export default function TrackerLogsPage() {
   const params = useParams<{ tag: string }>();
-  const tag = typeof params.tag === "string" ? params.tag : "";
+  const tag =
+    typeof params.tag === "string" ? tagFromRoute(params.tag) : "";
   const [trackerId, setTrackerId] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
   const [hits, setHits] = useState<TrackerHitRow[]>([]);
@@ -141,7 +150,9 @@ export default function TrackerLogsPage() {
         if (cancelled) {
           return;
         }
-        const tracker = data.find((row) => row.tag === tag);
+        const tracker = data.find(
+          (row) => row.tag.normalize("NFC") === tag,
+        );
         if (!tracker) {
           setMissing(true);
           setHits([]);

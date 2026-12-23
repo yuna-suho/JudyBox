@@ -23,6 +23,15 @@
   border-bottom: 1px solid #f0f0f0;
 }
 
+.trackerStatus {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.trackerStatus :global(.ant-tag) {
+  margin-inline-end: 0;
+}
+
 .tools {
   display: flex;
   flex-wrap: wrap;

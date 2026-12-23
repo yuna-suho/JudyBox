@@ -9,7 +9,11 @@ const { Text } = Typography;
 
 export default function IpManagement() {
   const page = useIpManagement();
-  const currentRegistered = page.rows.some((row) => row.ip === page.currentIp);
+  const currentRegistered = page.rows.some(
+    (row) =>
+      row.ip === page.currentIp &&
+      String(row.ownerId) === String(page.user?.id || ""),
+  );
 
   return (
     <>

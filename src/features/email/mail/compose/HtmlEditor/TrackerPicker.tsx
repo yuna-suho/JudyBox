@@ -10,7 +10,7 @@ const { Text } = Typography;
 export default function TrackerPicker({ picker }: { picker: TrackerPickerState }) {
   const {
     trackerOpen,
-    setTrackerOpen,
+    closeTracker,
     trackerTarget,
     trackers,
     trackersLoading,
@@ -23,7 +23,7 @@ export default function TrackerPicker({ picker }: { picker: TrackerPickerState }
       title="Tracker image"
       open={trackerOpen}
       width={560}
-      onCancel={() => setTrackerOpen(false)}
+      onCancel={closeTracker}
       destroyOnHidden
       footer={
         <Flex justify="space-between">
@@ -35,7 +35,7 @@ export default function TrackerPicker({ picker }: { picker: TrackerPickerState }
             <span />
           )}
           <Flex gap="small">
-            <Button onClick={() => setTrackerOpen(false)}>Cancel</Button>
+            <Button onClick={closeTracker}>Cancel</Button>
             <Button
               type="primary"
               disabled={!selectedTrackerId}

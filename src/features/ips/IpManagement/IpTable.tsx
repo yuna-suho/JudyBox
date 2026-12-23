@@ -7,15 +7,11 @@ import type { IpManagementState } from "./useIpManagement";
 
 export default function IpTable({ page }: { page: IpManagementState }) {
   const columns = [
-    ...(page.user?.role === "admin"
-      ? [
-          {
-            title: "Owner",
-            dataIndex: "ownerName",
-            render: (value: string) => value || "—",
-          },
-        ]
-      : []),
+    {
+      title: "Owner",
+      dataIndex: "ownerName",
+      render: (value: string) => value || "—",
+    },
     { title: "IP address", dataIndex: "ip" },
     {
       title: "Added",
@@ -26,23 +22,33 @@ export default function IpTable({ page }: { page: IpManagementState }) {
     {
       title: "Actions",
       width: 160,
-      render: (_: unknown, row: BlockedIpRow) => (
-        <Flex gap="small">
-          <Button size="small" onClick={() => page.openEdit(row)}>
-            Edit
-          </Button>
-          <Popconfirm
-            title="Delete this IP address?"
-            okText="Delete"
-            cancelText="Cancel"
-            onConfirm={() => page.deleteIp(row)}
-          >
-            <Button size="small" danger>
-              Delete
+      render: (_: unknown, row: BlockedIpRow) => {
+        const manageable =
+          page.user?.role === "admin" ||
+          String(row.ownerId) === String(page.user?.id || "");
+        return (
+          <Flex gap="small">
+            <Button
+              size="small"
+              disabled={!manageable}
+              onClick={() => page.openEdit(row)}
+            >
+              Edit
             </Button>
-          </Popconfirm>
-        </Flex>
-      ),
+            <Popconfirm
+              title="Delete this IP address?"
+              okText="Delete"
+              cancelText="Cancel"
+              disabled={!manageable}
+              onConfirm={() => page.deleteIp(row)}
+            >
+              <Button size="small" danger disabled={!manageable}>
+                Delete
+              </Button>
+            </Popconfirm>
+          </Flex>
+        );
+      },
     },
   ];
 

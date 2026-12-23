@@ -17,14 +17,38 @@ export function useTrackerPicker(editorState: HtmlEditorState) {
   const [trackersLoading, setTrackersLoading] = useState(false);
   const [selectedTrackerId, setSelectedTrackerId] = useState<string | null>(null);
   const imageRequest = useRef(0);
+  const afterPlace = useRef<(() => void) | null>(null);
 
-  const openTracker = () => {
-    const target = currentTarget();
+  const existingTracker = (): ImageTarget | null => {
+    if (!editor) {
+      return null;
+    }
+    let found: ImageTarget | null = null;
+    editor.state.doc.descendants((node, pos) => {
+      if (found) {
+        return false;
+      }
+      if (node.type.name !== "image") {
+        return true;
+      }
+      const src = typeof node.attrs.src === "string" ? node.attrs.src : "";
+      if (trackerIdFromMediaUrl(src)) {
+        found = { from: pos, to: pos + node.nodeSize, selected: true };
+        return false;
+      }
+      return true;
+    });
+    return found;
+  };
+
+  const openTracker = (onPlaced?: () => void) => {
+    const target = existingTracker() || currentTarget();
     if (!editor || !target) {
       return;
     }
+    afterPlace.current = onPlaced || null;
     const currentSrc = target.selected
-      ? String(editor.getAttributes("image").src || "")
+      ? String(editor.state.doc.nodeAt(target.from)?.attrs.src || "")
       : "";
     setTrackerTarget(target);
     setSelectedTrackerId(null);
@@ -70,6 +94,7 @@ export function useTrackerPicker(editorState: HtmlEditorState) {
     }
     if (command === "remove") {
       chain.deleteSelection().run();
+      afterPlace.current = null;
       setTrackerOpen(false);
       return;
     }
@@ -78,11 +103,29 @@ export function useTrackerPicker(editorState: HtmlEditorState) {
     if (!tracker || !src) {
       return;
     }
-    if (command === "update") {
-      chain.updateAttributes("image", { src, alt: tracker.tag }).run();
+    if (command === "update" || existingTracker()) {
+      const existing = existingTracker();
+      if (existing) {
+        editor
+          .chain()
+          .focus()
+          .setNodeSelection(existing.from)
+          .updateAttributes("image", { src, alt: tracker.tag })
+          .run();
+      } else {
+        chain.updateAttributes("image", { src, alt: tracker.tag }).run();
+      }
     } else {
       chain.setImage({ src, alt: tracker.tag }).run();
     }
+    const done = afterPlace.current;
+    afterPlace.current = null;
+    setTrackerOpen(false);
+    done?.();
+  };
+
+  const closeTracker = () => {
+    afterPlace.current = null;
     setTrackerOpen(false);
   };
 
@@ -95,6 +138,7 @@ export function useTrackerPicker(editorState: HtmlEditorState) {
     selectedTrackerId,
     setSelectedTrackerId,
     openTracker,
+    closeTracker,
     placeTracker,
   };
 }

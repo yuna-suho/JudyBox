@@ -52,6 +52,7 @@ export type SlackConfig = {
 export type BlockedIpRow = {
   _id: string;
   ip: string;
+  ownerId: string;
   ownerName: string;
   createdAt: string;
   updatedAt: string;

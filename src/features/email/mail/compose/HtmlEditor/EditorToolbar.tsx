@@ -13,7 +13,8 @@ import {
   UndoOutlined,
   UnorderedListOutlined,
 } from "@ant-design/icons";
-import { Button, Segmented } from "antd";
+import { Button, Segmented, Tag } from "antd";
+import { countTrackerImages } from "@/features/email/mail/compose/html";
 import type { ReactNode } from "react";
 import type { HtmlEditorState } from "./useHtmlEditor";
 import css from "./index.module.css";
@@ -46,13 +47,16 @@ function ToolButton({
 
 export default function EditorToolbar({
   state,
+  html,
   onOpenTracker,
 }: {
   state: HtmlEditorState;
+  html: string;
   onOpenTracker: () => void;
 }) {
   const { editor, active, mode, setMode, setLink, openImage } = state;
   const disabled = !editor;
+  const hasTracker = countTrackerImages(html) > 0;
   return (
     <div className={css.bar}>
       <div className={css.tools}>
@@ -122,6 +126,11 @@ export default function EditorToolbar({
           disabled={disabled}
           onClick={() => editor?.chain().focus().redo().run()}
         />
+      </div>
+      <div className={css.trackerStatus}>
+        <Tag color={hasTracker ? "green" : "default"}>
+          {hasTracker ? "Tracker inserted" : "No tracker"}
+        </Tag>
       </div>
       <Segmented
         size="small"

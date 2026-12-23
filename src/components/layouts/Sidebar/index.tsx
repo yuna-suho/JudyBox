@@ -28,11 +28,6 @@ const items = [
     label: "Tracker Management",
   },
   {
-    key: "/ips",
-    icon: <GlobalOutlined />,
-    label: "IP Management",
-  },
-  {
     key: "email",
     icon: <MailOutlined />,
     label: "Email Management",
@@ -45,6 +40,11 @@ const items = [
     key: "/contacts",
     icon: <ContactsOutlined />,
     label: "Address Book",
+  },
+  {
+    key: "/ips",
+    icon: <GlobalOutlined />,
+    label: "IP Management",
   },
   {
     key: "/slack",

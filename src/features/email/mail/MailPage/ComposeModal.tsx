@@ -1,10 +1,22 @@
 "use client";
 
 import { PaperClipOutlined, SendOutlined } from "@ant-design/icons";
-import { Button, Flex, Form, Input, Modal, Upload, type UploadFile } from "antd";
-import HtmlEditor from "@/features/email/mail/compose/HtmlEditor";
+import {
+  Button,
+  Flex,
+  Form,
+  Input,
+  Modal,
+  Typography,
+  Upload,
+  type UploadFile,
+} from "antd";
+import { useCallback, useRef, useState } from "react";
+import HtmlEditor, {
+  type HtmlEditorHandle,
+} from "@/features/email/mail/compose/HtmlEditor";
 import ContactPicker from "./ContactPicker";
-import { emailHtmlIsEmpty } from "@/features/email/mail/compose/html";
+import { countTrackerImages, emailHtmlIsEmpty } from "@/features/email/mail/compose/html";
 import { ATTACHMENT_LIMIT } from "@/features/email/mail/compose/limits";
 import { attachmentError, fileListOf } from "./helpers";
 import type { ComposeValues } from "./types";
@@ -46,6 +58,36 @@ function ComposeFooter({ mail }: { mail: MailPageState }) {
 
 export default function ComposeModal({ mail }: { mail: MailPageState }) {
   const to = Form.useWatch("to", mail.composeForm);
+  const editorRef = useRef<HtmlEditorHandle | null>(null);
+  const [pendingSend, setPendingSend] = useState<ComposeValues | null>(null);
+  const rememberEditor = useCallback((handle: HtmlEditorHandle | null) => {
+    editorRef.current = handle;
+  }, []);
+
+  const requestSend = (values: ComposeValues) => {
+    if (countTrackerImages(values.html || "") === 0) {
+      setPendingSend(values);
+      return;
+    }
+    void mail.send(values);
+  };
+
+  const sendWithoutTracker = () => {
+    if (!pendingSend) {
+      return;
+    }
+    const values = pendingSend;
+    setPendingSend(null);
+    void mail.send(values);
+  };
+
+  const insertTrackerAndSend = () => {
+    setPendingSend(null);
+    editorRef.current?.openTracker(() => {
+      void mail.send(mail.composeForm.getFieldsValue(true) as ComposeValues);
+    });
+  };
+
   return (
     <Modal
       title="Compose"
@@ -60,7 +102,7 @@ export default function ComposeModal({ mail }: { mail: MailPageState }) {
         form={mail.composeForm}
         layout="vertical"
         requiredMark={false}
-        onFinish={mail.send}
+        onFinish={requestSend}
       >
         <Form.Item name="smtpId" hidden>
           <Input />
@@ -101,7 +143,7 @@ export default function ComposeModal({ mail }: { mail: MailPageState }) {
             },
           ]}
         >
-          <HtmlEditor />
+          <HtmlEditor onReady={rememberEditor} />
         </Form.Item>
         <Form.Item
           name="attachments"
@@ -130,6 +172,25 @@ export default function ComposeModal({ mail }: { mail: MailPageState }) {
         </Form.Item>
         <ComposeFooter mail={mail} />
       </Form>
+      <Modal
+        title="No tracker image"
+        open={Boolean(pendingSend)}
+        onCancel={() => setPendingSend(null)}
+        footer={
+          <Flex justify="flex-end" gap="small">
+            <Button onClick={() => setPendingSend(null)}>Cancel</Button>
+            <Button onClick={sendWithoutTracker}>Send without tracker</Button>
+            <Button type="primary" onClick={insertTrackerAndSend}>
+              Insert tracker and send
+            </Button>
+          </Flex>
+        }
+      >
+        <Typography.Text>
+          No tracker image has been inserted in this email. Would you like to
+          insert a tracker image before sending, or send it without one?
+        </Typography.Text>
+      </Modal>
     </Modal>
   );
 }

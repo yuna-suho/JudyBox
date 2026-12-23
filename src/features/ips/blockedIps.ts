@@ -10,6 +10,7 @@ function present(entry: BlockedIpDocument): BlockedIpRow {
   return {
     _id: String(entry._id),
     ip: entry.ip,
+    ownerId: ownerId(entry.owner),
     ownerName: ownerName(entry.owner),
     createdAt: iso(entry.createdAt),
     updatedAt: iso(entry.updatedAt),
@@ -56,10 +57,8 @@ async function ownedBlockedIp(id: string, user: AccessUser) {
   }
 }
 
-export async function listBlockedIps(user: AccessUser) {
-  const filter =
-    user.role === "admin" ? {} : { owner: user._id as Types.ObjectId };
-  const entries = (await BlockedIp.find(filter)
+export async function listBlockedIps() {
+  const entries = (await BlockedIp.find({})
     .populate("owner", "username")
     .sort({ createdAt: -1 })) as BlockedIpDocument[];
   return entries.map(present);

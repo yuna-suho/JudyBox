@@ -11,6 +11,36 @@ export function trackerIdFromMediaUrl(src: string) {
   }
 }
 
+function imageSrc(tag: string) {
+  const src = tag.match(/\bsrc\s*=\s*(["'])([^"']*)\1/i)?.[2] || "";
+  return src.replace(/&amp;/gi, "&");
+}
+
+export function countTrackerImages(html: string) {
+  let count = 0;
+  String(html || "").replace(/<img\b[^>]*>/gi, (tag) => {
+    if (trackerIdFromMediaUrl(imageSrc(tag))) {
+      count += 1;
+    }
+    return tag;
+  });
+  return count;
+}
+
+export function limitTrackerImages(html: string) {
+  let seen = false;
+  return String(html || "").replace(/<img\b[^>]*>/gi, (tag) => {
+    if (!trackerIdFromMediaUrl(imageSrc(tag))) {
+      return tag;
+    }
+    if (seen) {
+      return "";
+    }
+    seen = true;
+    return tag;
+  });
+}
+
 function previewHtml(html: string) {
   return sanitizeEmailHtml(html);
 }

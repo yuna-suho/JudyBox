@@ -10,6 +10,7 @@ import {
 } from "@/lib/result";
 import SmtpSettings from "@/models/SmtpSettings";
 import {
+  countTrackerImages,
   emailHtmlIsEmpty,
   emailHtmlText,
   sanitizeEmailHtml,
@@ -70,6 +71,9 @@ export async function sendEmail(
   }
   if (emailHtmlIsEmpty(html)) {
     return fail(400, "Message is required");
+  }
+  if (countTrackerImages(html) > 1) {
+    return fail(400, "Only one tracker image can be inserted in an email");
   }
   const attached = await readAttachments(files);
   if (!attached.ok) {

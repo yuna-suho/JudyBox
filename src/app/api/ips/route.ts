@@ -14,7 +14,7 @@ export async function GET(request: Request) {
     return denied(auth);
   }
   return NextResponse.json({
-    ips: await listBlockedIps(auth.user),
+    ips: await listBlockedIps(),
     currentIp: viewerFrom(request).ip,
   });
 }

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { denied, ready } from "@/lib/http";
-import { sendEmail } from "@/features/email";
+import { saveDraft, sendEmail } from "@/features/email/mail/compose";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -26,9 +26,12 @@ async function readEmail(request: Request) {
   return {
     body: {
       smtpId: textField(form, "smtpId"),
+      accountId: textField(form, "accountId"),
+      draftId: textField(form, "draftId"),
       to: textField(form, "to"),
       subject: textField(form, "subject"),
       html: textField(form, "html"),
+      draft: textField(form, "draft") === "1",
     },
     files: form
       .getAll("attachment")
@@ -50,12 +53,22 @@ export async function POST(request: Request) {
     );
   }
   const { body, files } = email;
-  const result = await sendEmail(body, auth.user, files);
+  const draft =
+    body &&
+    typeof body === "object" &&
+    "draft" in body &&
+    (body as { draft?: unknown }).draft === true;
+  const result = draft
+    ? await saveDraft(body, auth.user, files)
+    : await sendEmail(body, auth.user, files);
   if (!result.ok) {
     return NextResponse.json(
       { message: result.message },
       { status: result.status },
     );
+  }
+  if (draft && "id" in result) {
+    return NextResponse.json({ message: "Draft saved", id: result.id });
   }
   return NextResponse.json({ message: "Email sent" });
 }

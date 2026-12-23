@@ -15,7 +15,7 @@ export interface SmtpSettingsFields {
 
 const smtpSettingsSchema = new Schema<SmtpSettingsFields>({
   host: { type: String, default: "" },
-  port: { type: Number, default: 587 },
+  port: { type: Number, default: 465 },
   secure: { type: Boolean, default: false },
   username: { type: String, default: "" },
   password: { type: String, default: "" },

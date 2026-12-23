@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { denied, ready } from "@/lib/http";
-import { deleteSmtpServer, updateSmtpServer } from "@/features/smtp";
+import { deleteSmtpServer, updateSmtpServer } from "@/features/email/accounts/smtp";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -40,5 +40,5 @@ export async function DELETE(_request: Request, { params }: IdContext) {
       { status: result.status },
     );
   }
-  return NextResponse.json({ message: "SMTP server deleted" });
+  return NextResponse.json({ message: "Sender deleted" });
 }

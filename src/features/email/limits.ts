@@ -1,3 +1,0 @@
-export const ATTACHMENT_LIMIT = 10;
-export const ATTACHMENT_BYTES = 10 * 1024 * 1024;
-export const ATTACHMENT_TOTAL_BYTES = 25 * 1024 * 1024;

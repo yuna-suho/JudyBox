@@ -8,19 +8,6 @@ export const runtime = "nodejs";
 
 type IdContext = { params: Promise<{ id: string }> };
 
-function fromEmailComposer(request: Request) {
-  const referer = request.headers.get("referer");
-  if (!referer) {
-    return false;
-  }
-  try {
-    const path = new URL(referer).pathname.replace(/\/$/, "") || "/";
-    return path === "/email";
-  } catch {
-    return false;
-  }
-}
-
 export async function GET(request: Request, { params }: IdContext) {
   await ready();
   const { id } = await params;
@@ -30,14 +17,12 @@ export async function GET(request: Request, { params }: IdContext) {
       return NextResponse.json({ message: "Image not found" }, { status: 404 });
     }
 
-    if (!fromEmailComposer(request)) {
-      await recordHit(
-        tracker._id,
-        viewerFrom(request),
-        tracker.tag,
-        String(tracker.owner || ""),
-      );
-    }
+    await recordHit(
+      tracker._id,
+      viewerFrom(request),
+      tracker.tag,
+      String(tracker.owner || ""),
+    );
     const image = await readStoredImage(tracker);
     if (!image) {
       return NextResponse.json({ message: "Image not found" }, { status: 404 });

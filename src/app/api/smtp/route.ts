@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { denied, ready } from "@/lib/http";
-import { createSmtpServer, listSmtpServers } from "@/features/smtp";
+import { createSmtpServer, listSmtpServers } from "@/features/email/accounts/smtp";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

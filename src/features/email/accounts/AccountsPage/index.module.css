@@ -1,0 +1,30 @@
+.form :global(.ant-form-item) {
+  margin-bottom: 12px;
+}
+
+.row {
+  display: flex;
+  gap: 12px;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.ssl {
+  width: 72px;
+}
+
+.toggles {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  margin: 4px 0 12px;
+}
+
+.toggle {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}

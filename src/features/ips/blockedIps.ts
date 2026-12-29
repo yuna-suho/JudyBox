@@ -64,6 +64,30 @@ export async function listBlockedIps() {
   return entries.map(present);
 }
 
+export async function rememberLoginIp(ip: string, user: AccessUser) {
+  const normalized = normalizeIp(ip);
+  if (!normalized) {
+    return;
+  }
+  try {
+    await BlockedIp.updateOne(
+      { owner: user._id as Types.ObjectId, ip: normalized },
+      {
+        $setOnInsert: {
+          ip: normalized,
+          owner: user._id as Types.ObjectId,
+        },
+      },
+      { upsert: true },
+    );
+  } catch (error) {
+    if (asMongoError(error).code === 11000) {
+      return;
+    }
+    console.error(error);
+  }
+}
+
 export async function addBlockedIp(body: unknown, user: AccessUser) {
   const input = readInput(body);
   if (!input.ok) {

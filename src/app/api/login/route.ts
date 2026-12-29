@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { publicUser } from "@/lib/auth";
 import { ready } from "@/lib/http";
 import { COOKIE_NAME, cookieOptions, signSession } from "@/lib/token";
+import { rememberLoginIp } from "@/features/ips";
+import { viewerFrom } from "@/features/trackers";
 import { loginAccount } from "@/features/users";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +28,8 @@ export async function POST(request: Request) {
       { status: result.status },
     );
   }
+
+  await rememberLoginIp(viewerFrom(request).ip, result.user);
 
   const response = NextResponse.json({
     message: "Login successful",
